@@ -1,0 +1,487 @@
+# 設計書：手術器具学習アプリ（instrument-learning）
+
+| 項目 | 内容 |
+|---|---|
+| 版 | 1.1 |
+| 最終更新日 | 2026-11-28 |
+| 状態 | 承認済み（2026-11-29） |
+| 元にした文書 | [要件定義書](requirements.md)（版1.5）、[プロトタイプ](../prototype/index.html) |
+
+この設計書は、要件定義書の内容を「どう作るか」に落とし込んだもの。設計上の判断のうち、レビューで決まったものは 14章にまとめている。
+
+---
+
+## 1. システム構成
+
+```mermaid
+flowchart LR
+  subgraph ブラウザ
+    SPA[React + TypeScript<br>画面]
+  end
+  subgraph サーバー（1つのサービス・1つのドメイン）
+    Rails[Ruby on Rails<br>APIモード]
+    Static[ビルド済みの画面ファイル]
+  end
+  DB[(PostgreSQL)]
+  Storage[(画像の保存先<br>S3互換ストレージ)]
+
+  SPA -- "/ （画面の読み込み）" --> Static
+  SPA -- "/api/...（JSON・Cookie）" --> Rails
+  Rails --> DB
+  Rails --> Storage
+```
+
+- 画面（React）は、ビルドしたファイルを Rails から配信する。画面と API が同じドメインになるため、ログイン用の Cookie が安定して使える（要件9章）。
+- 画像（器具の写真・プロフィール画像）は、Rails の Active Storage を使って保存する。開発時はローカルのディスク、本番は S3 互換のストレージに保存する。
+
+## 2. 技術スタック
+
+要件定義書9章の内容を、使うライブラリまで含めて詳しくしたもの。
+
+| 分類 | 使うもの | 用途 |
+|---|---|---|
+| 画面 | React 19、TypeScript、Vite | 画面の作成、ビルド |
+| 画面 | React Router | 画面の切り替え（URLの管理） |
+| 画面 | TanStack Query | APIからのデータ取得と、画面のデータの再取得 |
+| 画面 | Tailwind CSS | 見た目の作成（プロトタイプの見た目を再現する） |
+| サーバー | Ruby 3.4、Rails 8（APIモード） | API |
+| サーバー | Rails 8 標準の認証機能、bcrypt | ログイン、パスワードの暗号化 |
+| サーバー | Active Storage、image_processing（libvips） | 画像の保存、プロフィール画像の切り抜き・縮小 |
+| データベース | PostgreSQL 17 | データの保存 |
+| テスト | RSpec、factory_bot | サーバー側のテスト |
+| テスト | Vitest、Testing Library | 画面側のテスト |
+| 品質 | RuboCop、ESLint、Brakeman | コードの書き方の確認、セキュリティの確認 |
+| 自動化 | GitHub Actions | テストの自動実行 |
+| 開発環境 | Docker、docker compose | 開発環境の起動 |
+
+## 3. ディレクトリ構成
+
+画面とサーバーを1つのリポジトリで管理する（モノレポ）。
+
+```
+instrument-learning/
+├── backend/                 Rails（APIモード）
+│   ├── app/
+│   │   ├── controllers/api/ API
+│   │   ├── models/
+│   │   └── queries/         一覧の絞り込み・集計の処理
+│   ├── db/
+│   │   ├── migrate/
+│   │   └── seeds/           器具のCSV・画像、サンプルユーザー
+│   ├── lib/tasks/           器具の取り込みコマンド
+│   └── spec/                RSpec
+├── frontend/                React + TypeScript
+│   └── src/
+│       ├── pages/           画面ごとの部品
+│       ├── components/      共通の部品
+│       ├── api/             APIの呼び出し
+│       └── features/        絞り込み・編集モードなどの処理
+├── docs/                    要件定義書・設計書
+├── prototype/               プロトタイプ
+├── docker-compose.yml       開発環境
+├── Dockerfile               本番用（画面のビルド → Railsに配置）
+└── .github/workflows/       GitHub Actions
+```
+
+## 4. データベース設計
+
+### 4-1. ER図
+
+```mermaid
+erDiagram
+  users ||--o{ sessions : "ログイン中の端末"
+  users ||--o{ instrument_learnings : "習得した器具"
+  instruments ||--o{ instrument_learnings : ""
+  instruments ||--o{ instrument_departments : ""
+  departments ||--o{ instrument_departments : ""
+
+  users {
+    bigint id PK
+    string email "一意"
+    string password_digest
+    string nickname "1〜20文字"
+    string kind "regular / sample / demo"
+    datetime created_at
+  }
+  sessions {
+    bigint id PK
+    bigint user_id FK
+    string ip_address
+    string user_agent
+    datetime created_at
+  }
+  departments {
+    bigint id PK
+    string name "一意"
+    integer position "表示順"
+  }
+  instruments {
+    bigint id PK
+    string code "一意・CSVで使う変わらないキー"
+    string name
+    string image_source_url "写真の出典"
+    string image_author "写真の作者"
+    string image_license "写真のライセンス"
+  }
+  instrument_departments {
+    bigint id PK
+    bigint instrument_id FK
+    bigint department_id FK
+  }
+  instrument_learnings {
+    bigint id PK
+    bigint user_id FK
+    bigint instrument_id FK
+    datetime created_at "習得した日時"
+  }
+```
+
+画像は Active Storage の標準のテーブル（`active_storage_blobs` など）で管理し、次のように紐づける。
+
+- `instruments` の `image`（器具の写真、1枚）
+- `users` の `avatar`（プロフィール画像、1枚、任意）
+
+### 4-2. テーブルの説明
+
+| テーブル | 説明 | 主な制約 |
+|---|---|---|
+| `users` | ユーザー | `email` は大文字・小文字を区別せず一意。`nickname` は1〜20文字。`kind` は通常のユーザー（`regular`）、デモ用のサンプルユーザー（`sample`）、「デモで試す」で作られるユーザー（`demo`）のいずれか |
+| `sessions` | ログイン状態（Rails 8 標準の認証機能） | ユーザーを削除すると一緒に削除 |
+| `departments` | 診療科 | `name` は一意。`position` の小さい順に表示する（要件4-2） |
+| `instruments` | 器具 | `code` は一意。写真のクレジットを持つ（要件8-1） |
+| `instrument_departments` | 器具と診療科の紐づけ（多対多、要件7章） | `(instrument_id, department_id)` の組で一意 |
+| `instrument_learnings` | 習得状況 | `(user_id, instrument_id)` の組で一意 |
+
+### 4-3. 習得状況の持ち方
+
+- **行がある＝習得済み、行がない＝未習得** とする。
+- このため、新しく器具を追加しても、全ユーザーで自動的に「未習得」になる（要件8-4）。既存の行には触れないので、これまでの習得状況はそのまま残る。
+- 習得率は、表示のたびに器具の数と行の数から計算する（数を保存しない）。器具が増えても、自動的に新しい数で計算される（要件8-4）。
+- 器具の用途・説明などは、将来 `instruments` に列を追加すれば対応できる（要件8-4）。
+
+### 4-4. インデックス
+
+| テーブル | インデックス | 目的 |
+|---|---|---|
+| `users` | `lower(email)` に一意インデックス | ログイン時の検索、重複の防止 |
+| `instruments` | `code` に一意インデックス | CSVの取り込み |
+| `instrument_departments` | `(instrument_id, department_id)` に一意、`department_id` | 診療科での絞り込み |
+| `instrument_learnings` | `(user_id, instrument_id)` に一意、`instrument_id` | 自分の習得状況の取得、みんなの習得人数の集計 |
+
+## 5. API設計
+
+### 5-1. 共通のルール
+
+- すべて `/api` から始まり、JSON でやりとりする（プロフィール画像の送信だけは `multipart/form-data`）。
+- ログイン状態は Cookie で管理する。ログインが必要な API を、ログインせずに呼ぶと `401` を返す。
+- エラーは次の形で返す。
+
+```json
+{ "errors": { "nickname": ["は20文字以内で入力してください"] } }
+```
+
+| ステータス | 意味 |
+|---|---|
+| `200` / `201` / `204` | 成功 |
+| `401` | ログインしていない、またはメールアドレスかパスワードが違う |
+| `404` | 器具が見つからない |
+| `422` | 入力内容に誤りがある |
+| `429` | ログインの試行回数が多すぎる |
+
+### 5-2. API一覧
+
+| メソッド | パス | ログイン | 内容 |
+|---|---|---|---|
+| POST | `/api/registration` | 不要 | アカウント登録（`email`、`password`、`nickname`）。登録後はログイン状態になる |
+| POST | `/api/session` | 不要 | ログイン（`email`、`password`） |
+| DELETE | `/api/session` | 必要 | ログアウト |
+| POST | `/api/demo_session` | 不要 | 「デモで試す」。デモ用のユーザーを作ってログインする（6-3） |
+| GET | `/api/me` | 必要 | 自分の情報（ニックネーム、プロフィール画像のURL） |
+| PATCH | `/api/me` | 必要 | プロフィールの変更（`nickname`、`avatar`、`remove_avatar`） |
+| GET | `/api/progress` | 必要 | 全体の進捗と、診療科ごとの進捗 |
+| GET | `/api/departments` | 必要 | 診療科の一覧（絞り込み用） |
+| GET | `/api/instruments` | 必要 | 器具一覧（検索・絞り込み） |
+| GET | `/api/instruments/:id` | 必要 | 器具詳細（みんなの習得状況と、習得済み・未習得のユーザー一覧を含む） |
+| GET | `/api/users/:id` | 必要 | 他のユーザーのホーム画面（プロフィール、進捗、習得済みの器具） |
+| PUT | `/api/instruments/:id/learning` | 必要 | 自分を「習得済み」にする |
+| DELETE | `/api/instruments/:id/learning` | 必要 | 自分を「未習得」に戻す |
+| PATCH | `/api/learnings` | 必要 | 習得状況の一括変更（編集モードの保存） |
+
+### 5-3. 主なAPIの詳細
+
+**GET `/api/progress`**
+
+```json
+{
+  "overall": { "total": 26, "learned": 8, "rate": 31 },
+  "departments": [
+    { "id": 1, "name": "整形外科", "total": 12, "learned": 3, "rate": 25 }
+  ]
+}
+```
+
+- `rate` は `learned ÷ total × 100` を四捨五入した整数。`total` が0のときは0。
+- 共通器具は、全体の数では1つとして数える（要件7章）。
+
+**GET `/api/instruments?q=ペア&status=unlearned&department_ids[]=1&department_ids[]=2`**
+
+| パラメーター | 内容 |
+|---|---|
+| `q` | 器具名の部分一致（省略可） |
+| `status` | `all`（初期値）／`learned`／`unlearned` |
+| `department_ids[]` | 診療科のID。複数指定すると「いずれかに所属する」器具（省略すると全診療科） |
+
+```json
+{
+  "instruments": [
+    {
+      "id": 1, "name": "ペアン鉗子",
+      "image_url": "...",
+      "departments": [{ "id": 2, "name": "消化器外科" }],
+      "learned": false
+    }
+  ]
+}
+```
+
+- 3つの条件はすべて AND で組み合わせる（要件5-6）。
+- 共通器具が重複しないように、器具のIDで重複を除く（要件5-2、5-5）。
+- 並び順は器具のID順（CSVに書いた順）。
+
+**GET `/api/instruments/:id`**
+
+```json
+{
+  "id": 1, "name": "ペアン鉗子",
+  "image_url": "...",
+  "image_credit": { "author": "...", "license": "CC BY 4.0", "source_url": "https://..." },
+  "departments": [{ "id": 2, "name": "消化器外科" }],
+  "learned": true,
+  "everyone": {
+    "users": 10, "learned": 9, "rate": 90,
+    "learned_users": [{ "id": 3, "nickname": "さとう", "avatar_url": null, "me": false }],
+    "unlearned_users": [{ "id": 8, "nickname": "すずき", "avatar_url": "...", "me": false }],
+    "more_learned": 0, "more_unlearned": 0
+  }
+}
+```
+
+- `everyone` は、みんなの習得状況（要件6-2）。数える対象・一覧に出す対象は 6-3 のとおり。
+- ユーザー一覧は登録が古い順。それぞれ最初の20人だけを返し、残りの人数を `more_learned`／`more_unlearned` で返す（要件6-2）。全員分は `?all_users=true` で取得する。
+- 返すのはニックネームとプロフィール画像だけで、メールアドレスは返さない。
+
+**GET `/api/users/:id`**
+
+```json
+{
+  "id": 8, "nickname": "すずき", "avatar_url": "...", "me": false,
+  "progress": {
+    "overall": { "total": 26, "learned": 11, "rate": 42 },
+    "departments": [{ "id": 1, "name": "整形外科", "total": 12, "learned": 4, "rate": 33 }]
+  },
+  "learned_instruments": [{ "id": 1, "name": "ペアン鉗子", "image_url": "..." }]
+}
+```
+
+- 閲覧専用。このユーザーの習得状況を変更する API はない。
+- 自分以外のデモ用ユーザー（`kind = demo`）を指定した場合は `404` を返す。
+
+**PATCH `/api/learnings`**
+
+```json
+{ "changes": [{ "instrument_id": 3, "learned": true }, { "instrument_id": 5, "learned": false }] }
+```
+
+- 1つのトランザクションで実行し、途中で失敗したらすべて取り消す。
+- 存在しない器具のIDが含まれていたら、何も変更せずに `422` を返す。
+
+## 6. 認証・権限
+
+### 6-1. ログイン
+
+- Rails 8 標準の認証機能（`has_secure_password` とセッション）を使う。
+- Cookie の設定：`HttpOnly`（JavaScriptから読めない）、`Secure`（HTTPSのみ）、`SameSite=Lax`。
+- パスワードの条件は **8文字以上・72文字以下**（72文字は bcrypt の上限）。
+- ログインは、同じ IP アドレスから3分間に10回までに制限する（Rails 8 の `rate_limit`）。
+
+### 6-2. 操作の制限（要件8-3）
+
+| 対策 | 内容 |
+|---|---|
+| APIを作らない | 器具・診療科の登録・変更・削除の API は作らない |
+| 自分の分だけ | 習得状況の API は、常にログイン中のユーザー（`Current.user`）の分だけを読み書きする。リクエストで `user_id` を受け付けない |
+| 他人の情報は閲覧だけ | 他のユーザーのニックネーム・画像・進捗・習得済みの器具は閲覧できる（要件4-5、6-2）。変更する API はない |
+| 返さない情報 | どの API も、他人のメールアドレスは返さない |
+| テストで確認 | 「ログインしていないと呼べない」「他人の習得状況は変わらない」「他人のメールアドレスが返らない」ことを RSpec で確認する |
+
+### 6-3. 「デモで試す」の仕組み
+
+採用担当者が同時に試しても、お互いの操作が混ざらないようにする案。
+
+- 「デモで試す」を押すたびに、`kind = demo` のユーザーを新しく作ってログインする。
+  - ニックネームは「デモユーザー」。最初から数件の器具を習得済みにしておく（要件3-4）。
+- デモ用のユーザーは、作ってから24時間たったら自動で削除する。
+- みんなの習得人数で数える対象と、ユーザー一覧・他のユーザーのホーム画面に出す対象（要件6-2、4-5）：
+  - 数える：通常のユーザー（`regular`）、サンプルユーザー（`sample`、9人）、**自分自身**（デモ用ユーザーとして入っている場合も含む）
+  - 数えない：自分以外のデモ用ユーザー（`demo`）。採用担当者が試すたびに人数が増えていくのを防ぐため
+
+## 7. 画面設計
+
+### 7-1. 画面一覧
+
+| 画面 | URL | ログイン |
+|---|---|---|
+| ログイン | `/login` | 不要 |
+| アカウント登録 | `/signup` | 不要 |
+| ホーム | `/` | 必要 |
+| プロフィール編集 | `/profile` | 必要 |
+| 器具一覧 | `/instruments` | 必要 |
+| 器具詳細 | `/instruments/:id` | 必要 |
+| 他のユーザーのホーム | `/users/:id` | 必要 |
+
+- ログインしていない状態でログインが必要な画面を開くと、ログイン画面に移動する。
+- 器具一覧の絞り込み条件は URL に入れる（例：`/instruments?status=unlearned&dept=1,2&q=ペア`）。これにより、ホームの診療科から条件つきで一覧を開けて（要件4-2）、詳細から戻ったときも条件が残る。
+
+### 7-2. 画面遷移
+
+```mermaid
+flowchart TD
+  Login[ログイン] -- ログイン／デモで試す --> Home[ホーム]
+  Login -- アカウント登録へ --> Signup[アカウント登録]
+  Signup -- 登録 --> Home
+  Home -- プロフィール --> Profile[プロフィール編集]
+  Profile -- 保存／戻る --> Home
+  Profile -- ログアウト --> Login
+  Home -- 診療科を選ぶ --> List[器具一覧<br>診療科の条件つき]
+  Home -- すべての器具を見る --> List
+  List -- 器具を選ぶ --> Detail[器具詳細]
+  Detail -- 戻る --> List
+  Detail -- 診療科のタグ --> List
+  Detail -- ユーザーを選ぶ --> UserHome[他のユーザーのホーム<br>閲覧専用]
+  UserHome -- 習得済みの器具を選ぶ --> Detail
+  List -. 右上のアイコン .-> Home
+  Detail -. 右上のアイコン .-> Home
+  Profile -. 右上のアイコン .-> Home
+  UserHome -. 右上のアイコン .-> Home
+```
+
+### 7-3. 画面ごとの動き
+
+プロトタイプの画面を正とする。主な動きは次のとおり。
+
+| 画面 | 主な動き |
+|---|---|
+| 共通 | ログイン後は、ヘッダー右上に自分のアイコン（タップでホームへ） |
+| ホーム | プロフィール（タップで編集へ）、全体の進捗、診療科ごとの進捗（タップで一覧へ）、すべての器具へのボタン |
+| プロフィール編集 | ニックネーム、プロフィール画像の選択・削除、保存、一番下にログアウト（確認あり） |
+| 器具一覧 | 検索（日本語の変換が確定してから絞り込む）、習得状況の切り替え、診療科の絞り込み（下から出るシート）、編集モード |
+| 編集モード | カードをタップで切り替え、画面下部に「保存」「キャンセル」。変更があるときだけ、キャンセル時・画面を離れる時に「変更を破棄しますか？」 |
+| 器具詳細 | 写真とクレジット、自分の習得状況（スイッチで即保存）、習得の目安、みんなの習得状況（人数、習得済み・未習得のユーザー一覧。タップでその人のホームへ） |
+| 他のユーザーのホーム | プロフィール、全体の進捗、診療科ごとの進捗（タップしても移動しない）、習得済みの器具の一覧（タップで器具詳細へ）。編集・ログアウトはなし |
+
+### 7-4. データの取得と更新（画面側）
+
+- APIの結果は TanStack Query で保持する。
+- 習得状況を変えたら、関係するデータ（進捗・一覧・詳細）を取り直して、画面の数字を最新にする。
+- 編集モードの変更内容は、保存するまで画面の中だけで持ち、API には送らない。
+
+## 8. 画像の扱い
+
+### 8-1. 器具の写真
+
+- フリー素材を使い、器具ごとに出典・作者・ライセンスを記録する（要件8-2）。
+- 器具詳細画面の写真の下に「画像：作者名／ライセンス／出典へのリンク」を表示する。
+- フリー素材が見つからない器具は、仮画像を使う。
+
+### 8-2. プロフィール画像
+
+- 受け付ける形式は JPEG／PNG／WebP、大きさは5MBまで（要件3-3）。サーバー側でも確認する。
+- 保存時に、中央を正方形に切り抜き、256×256ピクセルに縮小する（libvips を使用）。
+- プロフィール画像は、ログインしている全ユーザーに公開する（要件3-3）。
+- 不適切な画像への対策（通報など）は今回は作らない（要件11章の将来候補）。
+
+## 9. 器具データの取り込み
+
+### 9-1. CSVの形式
+
+`backend/db/seeds/instruments.csv`
+
+```csv
+code,name,departments,image,image_author,image_license,image_source_url
+pean,ペアン鉗子,消化器外科;泌尿器科;その他,pean.jpg,作者名,CC BY 4.0,https://...
+kocher,コッヘル鉗子,整形外科;消化器外科,kocher.jpg,作者名,CC0,https://...
+```
+
+- 1行に1つの器具。複数の診療科は `;` で区切る。
+- `image` は `backend/db/seeds/images/` に置いたファイル名。
+- 診療科の表示順は `backend/db/seeds/departments.csv`（`name,position`）で決める。
+
+### 9-2. 取り込みコマンド
+
+```bash
+docker compose run --rm backend bin/rails instruments:import
+```
+
+- `code` が同じ器具があれば更新し、なければ追加する。
+- 器具と診療科の紐づけは、CSVの内容に合わせて作り直す。
+- 習得状況（`instrument_learnings`）には触れないので、既存ユーザーの習得状況は残る（要件8-2）。
+- CSVから消した器具は、データベースからは削除しない（習得状況を消さないため）。
+- 何度実行しても同じ結果になるように作る。
+
+## 10. セキュリティ
+
+| 項目 | 対策 |
+|---|---|
+| パスワード | bcrypt で暗号化して保存する |
+| ログインの総当たり | ログインの回数制限（6-1） |
+| CSRF（なりすましの送信） | `SameSite=Lax` の Cookie に加え、Rails の CSRF トークンを確認する。画面はトークンを `X-CSRF-Token` ヘッダーで送る |
+| 他人のデータの操作 | 6-2 のとおり、API は常にログイン中のユーザーの分だけを扱う |
+| 画像のアップロード | 形式と大きさをサーバー側で確認する。保存時に画像を作り直す（切り抜き・縮小）ので、元のファイルをそのまま配信しない |
+| 通信 | 本番は HTTPS のみ |
+| 秘密の情報 | パスワードや鍵は環境変数で渡し、リポジトリに入れない |
+| ライブラリの脆弱性 | Brakeman、bundler-audit、npm audit を CI で実行する |
+
+## 11. テスト方針
+
+| 種類 | 道具 | 主に確認すること |
+|---|---|---|
+| モデル | RSpec | 入力のチェック（ニックネーム1〜20文字など）、一意の制約 |
+| API | RSpec（リクエストスペック） | 各 API の結果、ログインしていない場合の `401`、他人の習得状況が変わらないこと |
+| 集計・絞り込み | RSpec | 共通器具を二重に数えない、条件の組み合わせ、重複なし、みんなの人数の数え方 |
+| 取り込み | RSpec | 再実行しても習得状況が残る、新しい器具は未習得になる |
+| 画面 | Vitest、Testing Library | 絞り込みの条件と URL の対応、編集モード（変更件数、破棄の確認）、検索の変換中の扱い |
+
+GitHub Actions で、プルリクエストのたびに次を自動で実行する。
+
+- サーバー：RuboCop、Brakeman、bundler-audit、RSpec
+- 画面：ESLint、型チェック、Vitest、ビルド
+
+## 12. 開発環境
+
+- `docker compose up` で、PostgreSQL と Rails を起動する。
+- 画面（Vite）の開発サーバーも docker compose で起動し、`/api` へのアクセスを Rails に転送する（画面と API を同じドメインとして扱うため）。
+- 初回のセットアップ：DB の作成 → マイグレーション → 器具の取り込み → サンプルユーザーの作成（`bin/rails db:seed`）。
+
+## 13. 本番環境
+
+- `Dockerfile` で、画面をビルドしてから Rails に組み込み、1つのイメージにする。
+- 公開先のサービスと、画像の保存先（S3互換ストレージ）のサービスは、公開の直前に決める（要件13-2）。
+- 必要な環境変数：`DATABASE_URL`、`RAILS_MASTER_KEY`、画像の保存先の接続情報。
+
+## 14. 設計上の決定事項（2026-11-28）
+
+| No. | 事項 | 決定内容 | 記載箇所 |
+|---|---|---|---|
+| 1 | 見た目の作り方 | Tailwind CSS を使う | 2 |
+| 2 | パスワードの条件 | 8文字以上・72文字以下 | 6-1 |
+| 3 | 「デモで試す」の仕組み | 押すたびにデモ用ユーザーを作り、24時間で削除。自分以外のデモ用ユーザーはみんなの人数に数えない。ユーザー一覧・他のユーザーのホーム画面にも出さない | 6-3 |
+| 4 | 器具一覧の並び順 | 器具のID順（CSVに書いた順） | 5-3 |
+| 5 | CSVから消した器具 | データベースからは削除しない | 9-2 |
+| 6 | サンプルユーザーの人数 | 9人（自分を含めて10人で数える状態から始まる） | 6-3 |
+| 7 | アプリの名前 | instrument-learning | ― |
+
+### 未決定のまま残すもの（要件定義書13-2と同じ）
+
+- 初期登録する器具の種類・件数
+- 使用するフリー素材の提供元
+- 公開先のサービス

@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>instrument-learning（プロトタイプ）</title>
+<style>
+  :root {
+    --brand: #0f766e;
+    --brand-weak: #ccfbf1;
+    --brand-ink: #134e4a;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --learned: #0f766e;
+    --unlearned: #9ca3af;
+    --danger: #b91c1c;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: var(--brand); }
+
+  .app { max-width: 560px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+
+  .proto-bar {
+    background: #fef3c7; color: #78350f; font-size: 12px; padding: 6px 12px;
+    display: flex; gap: 8px; align-items: center; justify-content: space-between;
+  }
+  .proto-bar button { background: none; border: 1px solid #d97706; color: #78350f; border-radius: 999px; padding: 2px 10px; font-size: 12px; white-space: nowrap; flex: none; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--card); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 56px;
+  }
+  header.top h1 { font-size: 17px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { border: none; background: none; padding: 8px; border-radius: 10px; font-size: 15px; }
+  .icon-btn:active { background: var(--bg); }
+
+  main { flex: 1; padding: 16px 14px 32px; }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .stack > * + * { margin-top: 14px; }
+  .section-title { font-size: 14px; color: var(--muted); margin: 22px 4px 8px; font-weight: 600; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid transparent; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px;
+    background: var(--brand); color: #fff; width: 100%; text-decoration: none;
+  }
+  .btn.secondary { background: var(--card); color: var(--brand); border-color: var(--brand); }
+  .btn.ghost { background: transparent; color: var(--muted); border-color: var(--line); }
+  .btn.danger { background: var(--danger); }
+  .btn.small { width: auto; padding: 7px 12px; font-size: 14px; border-radius: 10px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .field { display: block; }
+  .field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .field input[type=text], .field input[type=email], .field input[type=password] {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 16px; background: #fff;
+  }
+  .field input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: transparent; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .error { font-size: 13px; color: var(--danger); margin-top: 4px; }
+
+  .logo { text-align: center; margin: 28px 0 20px; }
+  .logo .mark { width: 64px; height: 64px; border-radius: 18px; background: var(--brand); color: #fff; display: inline-grid; place-items: center; font-size: 30px; font-weight: 700; }
+  .logo h2 { margin: 10px 0 2px; font-size: 22px; }
+  .logo p { margin: 0; color: var(--muted); font-size: 14px; }
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 18px 0; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .center { text-align: center; }
+
+  /* プロフィール */
+  .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; display: inline-grid; place-items: center; font-weight: 700; color: #fff; background: #64748b; font-size: 18px; overflow: hidden; }
+  .avatar.sm { width: 34px; height: 34px; font-size: 14px; }
+  .home-link { display: inline-flex; border-radius: 50%; flex: none; text-decoration: none; }
+  .home-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .avatar.lg { width: 96px; height: 96px; font-size: 40px; }
+  .profile-row { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+  .profile-row .name { font-weight: 700; font-size: 16px; }
+  .profile-row .sub { font-size: 12px; color: var(--muted); }
+  .profile-row .chev { margin-left: auto; color: var(--muted); }
+
+  /* 進捗 */
+  .bar { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--brand); border-radius: 999px; transition: width .3s; }
+  .bar.thin { height: 7px; }
+  .overall .num { font-size: 30px; font-weight: 800; letter-spacing: .5px; }
+  .overall .num small { font-size: 15px; font-weight: 600; color: var(--muted); }
+  .overall .rate { font-size: 20px; font-weight: 700; color: var(--brand); }
+  .overall .row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+
+  .dept-list { list-style: none; margin: 0; padding: 0; }
+  .dept-list li + li { border-top: 1px solid var(--line); }
+  .dept-list a { display: block; padding: 12px 4px; text-decoration: none; color: inherit; }
+  .dept-list .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .dept-list .dname { font-weight: 600; }
+  .dept-list .dnum { font-size: 13px; color: var(--muted); }
+  .dept-list .dnum b { color: var(--ink); font-size: 15px; }
+
+  /* 一覧 */
+  .toolbar { position: sticky; top: 56px; z-index: 9; background: var(--bg); padding: 10px 14px 8px; margin: -16px -14px 8px; }
+  .search { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; }
+  .search input { border: none; outline: none; padding: 11px 2px; flex: 1; font-size: 16px; background: transparent; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: #e5e7eb; border-radius: 10px; padding: 3px; margin-top: 8px; }
+  .seg label { text-align: center; font-size: 14px; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg input:checked + span { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.1); font-weight: 700; }
+  .seg span { display: block; border-radius: 8px; padding: 6px 0; }
+  .filter-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+  .chip { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; white-space: nowrap; }
+  .chip.on { background: var(--brand-weak); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
+  .result-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); margin: 4px 2px 8px; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 480px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  .item { position: relative; background: var(--card); border-radius: var(--radius); overflow: hidden; text-align: left; border: 2px solid transparent; padding: 0; display: block; width: 100%; box-shadow: 0 1px 2px rgba(0,0,0,.05); color: inherit; text-decoration: none; }
+  .item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #eef2f7; }
+  .item .body { padding: 8px 10px 10px; }
+  .item .iname { font-weight: 700; font-size: 14px; line-height: 1.35; }
+  .item .idepts { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .badge { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+  .badge.learned { background: var(--brand); color: #fff; }
+  .badge.unlearned { background: #f3f4f6; color: var(--muted); }
+  .item .badge { position: absolute; top: 8px; left: 8px; }
+  .item.changed { border-color: #f59e0b; }
+  .item .check { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.25); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; }
+  .item .check.on { background: var(--brand); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+
+  main.with-bar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .edit-bar { position: fixed; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; z-index: 20; background: var(--card); border-top: 1px solid var(--line); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: center; }
+  .edit-bar .count { flex: 1; font-size: 13px; color: var(--muted); }
+  .edit-bar .count b { color: #b45309; font-size: 15px; }
+  .edit-banner { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; font-size: 13px; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; }
+
+  /* 詳細 */
+  .photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); background: #eef2f7; display: block; }
+  .credit { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .detail h2 { margin: 14px 0 6px; font-size: 22px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font-size: 12px; background: #eef2f7; border-radius: 999px; padding: 3px 10px; text-decoration: none; color: var(--ink); }
+  .status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .status-row .label { font-weight: 700; }
+  .switch { position: relative; width: 56px; height: 32px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .slider { position: absolute; inset: 0; background: #d1d5db; border-radius: 999px; transition: .2s; }
+  .switch .slider::before { content: ""; position: absolute; width: 26px; height: 26px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked + .slider { background: var(--brand); }
+  .switch input:checked + .slider::before { transform: translateX(24px); }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .guide { font-size: 13px; color: var(--brand-ink); background: var(--brand-weak); border-radius: 10px; padding: 8px 12px; }
+  .everyone .big { font-size: 18px; font-weight: 700; }
+
+  .dept-static { padding: 12px 4px; }
+  .user-group { margin-top: 16px; }
+  .user-group-title { font-size: 13px; font-weight: 700; display: flex; gap: 6px; align-items: baseline; margin-bottom: 8px; }
+  .user-group-title span { color: var(--muted); font-weight: 400; }
+  .user-group.learned .user-group-title { color: var(--brand-ink); }
+  .user-group.unlearned .user-group-title { color: var(--muted); }
+  .user-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 10px 6px; }
+  .user-chip { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--ink); font-size: 12px; text-align: center; padding: 4px 2px; border-radius: 10px; }
+  .user-chip:active { background: var(--bg); }
+  .user-chip span { line-height: 1.3; word-break: break-all; }
+  .user-chip small { display: block; color: var(--muted); font-size: 10px; }
+  .user-group.unlearned .avatar { opacity: .7; }
+
+  /* シート・ダイアログ */
+  .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+  .overlay.center { align-items: center; padding: 20px; }
+  .sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 80vh; overflow: auto; }
+  .sheet h3, .dialog h3 { margin: 0 0 10px; font-size: 17px; }
+  .check-list { list-style: none; padding: 0; margin: 0 0 14px; }
+  .check-list label { display: flex; align-items: center; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .check-list input { width: 20px; height: 20px; accent-color: var(--brand); }
+  .check-list .cnt { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .sheet .actions, .dialog .actions { display: flex; gap: 8px; }
+  .dialog { background: #fff; border-radius: 16px; padding: 18px; width: 100%; max-width: 340px; }
+  .dialog p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 60; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="proto-bar">
+    <span>プロトタイプ：データはこの端末のブラウザ内だけに保存されます</span>
+    <button type="button" id="reset-btn">初期化</button>
+  </div>
+  <div id="view" style="flex:1; display:flex; flex-direction:column;"></div>
+</div>
+<div id="layer"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+   * ダミーデータ（本番ではAPIから取得する）
+   * ------------------------------------------------------------------ */
+  const DEPARTMENTS = [
+    { id: 1, name: '整形外科', color: '#2563eb' },
+    { id: 2, name: '消化器外科', color: '#16a34a' },
+    { id: 3, name: '泌尿器科', color: '#ca8a04' },
+    { id: 4, name: '脳神経外科', color: '#9333ea' },
+    { id: 5, name: 'その他', color: '#64748b' },
+  ];
+
+  // [id, 名称, 診療科ID]
+  const INSTRUMENT_ROWS = [
+    [1, 'ペアン鉗子', [2, 3, 5]],
+    [2, 'コッヘル鉗子', [1, 2]],
+    [3, 'モスキート鉗子', [2, 3, 4]],
+    [4, 'メッツェンバウム剪刀', [2, 3]],
+    [5, 'メイヨー剪刀', [1, 2]],
+    [6, 'クーパー剪刀', [2, 5]],
+    [7, 'ヘガール持針器', [1, 2, 3, 4]],
+    [8, '有鉤鑷子', [1, 5]],
+    [9, '無鉤鑷子', [2, 5]],
+    [10, 'アドソン鑷子', [1, 4]],
+    [11, 'メス（円刃）', [5]],
+    [12, '筋鉤', [1, 2]],
+    [13, 'ゲルピー開創器', [1, 4]],
+    [14, '骨膜剥離子', [1]],
+    [15, 'リウエル（骨鉗子）', [1, 4]],
+    [16, '外科用ハンマー', [1]],
+    [17, '骨ノミ', [1]],
+    [18, '腸鉗子', [2]],
+    [19, 'アリス鉗子', [2]],
+    [20, 'バブコック鉗子', [2]],
+    [21, '腎盂鉗子', [3]],
+    [22, '膀胱鏡', [3]],
+    [23, '脳ベラ', [4]],
+    [24, 'フレイジャー吸引管', [1, 4]],
+    [25, 'バイポーラ鑷子', [4, 5]],
+    [26, '腹部開創器', [2]],
+  ];
+
+  const INSTRUMENTS = INSTRUMENT_ROWS.map(([id, name, departmentIds]) => ({
+    id, name, departmentIds,
+    image: placeholderImage(name, DEPARTMENTS.find(d => d.id === departmentIds[0]).color),
+    credit: '仮画像（プロトタイプ用）',
+  }));
+
+  // デモ用のサンプルユーザー9人（登録が古い順）。自分を加えて10人で数える
+  const SAMPLE_USERS = [
+    ['さとう', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 18, 19]],
+    ['すずき', [1, 2, 7, 11, 12]],
+    ['たかはし', [1, 2, 3, 5, 7, 8, 11, 14, 16, 17]],
+    ['たなか', [1, 3, 4, 6, 7, 9, 11, 21, 22]],
+    ['いとう', [1, 2, 11]],
+    ['わたなべ', [1, 2, 3, 7, 10, 13, 15, 23, 24, 25]],
+    ['やまもと', [1, 7, 11, 12, 18, 19, 20, 26]],
+    ['なかむら', []],
+    ['こばやし', [1, 2, 4, 5, 6, 7, 11]],
+  ].map(([nickname, ids], n) => ({ id: n + 1, nickname, learned: new Set(ids) }));
+  const ME_ID = SAMPLE_USERS.length + 1; // 自分はいちばん新しく登録したユーザーとして扱う
+  const USER_LIST_LIMIT = 20; // 器具詳細のユーザー一覧で、最初に表示する人数
+  const AVATAR_COLORS = ['#0f766e', '#2563eb', '#9333ea', '#db2777', '#ea580c', '#ca8a04', '#16a34a', '#0891b2', '#64748b'];
+
+  // 「デモで試す」で入ったときに、最初から習得済みにしておく器具
+  const DEMO_LEARNED = [1, 2, 3, 7, 11, 12, 18, 19];
+
+  /* ------------------------------------------------------------------
+   * 保存（本番ではサーバーに保存する）
+   * ------------------------------------------------------------------ */
+  const STORE_KEY = 'instrument-learning-prototype';
+  const initialState = () => ({ user: null, learned: [] });
+  let state = load();
+
+  function load() {
+    try { return { ...initialState(), ...JSON.parse(localStorage.getItem(STORE_KEY)) }; }
+    catch { return initialState(); }
+  }
+  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  const isLearned = id => state.learned.includes(id);
+  function setLearned(id, value) {
+    const set = new Set(state.learned);
+    value ? set.add(id) : set.delete(id);
+    state.learned = [...set].sort((a, b) => a - b);
+  }
+
+  /* ------------------------------------------------------------------
+   * 集計
+   * ------------------------------------------------------------------ */
+  const rate = (n, total) => total === 0 ? 0 : Math.round((n / total) * 100);
+  // has(器具ID) で「その人が習得済みか」を返す関数を受け取る。省略すると自分
+  function overallProgress(has = isLearned) {
+    const total = INSTRUMENTS.length;
+    const learned = INSTRUMENTS.filter(i => has(i.id)).length;
+    return { total, learned, rate: rate(learned, total) };
+  }
+  function departmentProgress(has = isLearned) {
+    return DEPARTMENTS.map(d => {
+      const items = INSTRUMENTS.filter(i => i.departmentIds.includes(d.id));
+      const learned = items.filter(i => has(i.id)).length;
+      return { ...d, total: items.length, learned, rate: rate(learned, items.length) };
+    });
+  }
+  // 全ユーザー（登録が古い順、自分は最後）
+  function allUsers() {
+    return [...SAMPLE_USERS, { id: ME_ID, nickname: state.user.nickname, avatar: state.user.avatar, me: true }];
+  }
+  const userHas = u => u.me ? isLearned : id => u.learned.has(id);
+  function everyoneProgress(id) {
+    const users = allUsers();
+    const learnedUsers = users.filter(u => userHas(u)(id));
+    const unlearnedUsers = users.filter(u => !userHas(u)(id));
+    return { members: users.length, learned: learnedUsers.length, rate: rate(learnedUsers.length, users.length), learnedUsers, unlearnedUsers };
+  }
+
+  /* ------------------------------------------------------------------
+   * 画面の切り替え（#/home のようなURLで管理）
+   * ------------------------------------------------------------------ */
+  const view = document.getElementById('view');
+  const layer = document.getElementById('layer');
+
+  // 一覧の編集モード
+  let edit = null; // { changes: Map<id, boolean> }
+  let currentHash = location.hash;
+  let lastListHash = '#/instruments'; // 詳細から戻るときに絞り込み条件を残すため
+  let prevHash = ''; // 1つ前の画面（詳細・他のユーザーのホームの「戻る」に使う）
+
+  function parseHash() {
+    const raw = location.hash.replace(/^#/, '') || '/';
+    const [path, query = ''] = raw.split('?');
+    return { path, params: new URLSearchParams(query) };
+  }
+  function go(hash) { location.hash = hash; }
+
+  window.addEventListener('hashchange', () => {
+    const leavingList = currentHash.startsWith('#/instruments') && !currentHash.match(/^#\/instruments\/\d+/);
+    const target = location.hash;
+    const targetIsSameList = target.startsWith('#/instruments') && !target.match(/^#\/instruments\/\d+/);
+    if (edit && edit.changes.size > 0 && leavingList && !targetIsSameList) {
+      // 保存していない変更がある：いったん元の画面に戻して確認する
+      history.replaceState(null, '', currentHash);
+      confirmDiscard(() => { edit = null; go(target); });
+      return;
+    }
+    if (!targetIsSameList) edit = null;
+    route();
+  });
+  window.addEventListener('beforeunload', e => {
+    if (edit && edit.changes.size > 0) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  function route() {
+    if (currentHash !== location.hash) prevHash = currentHash;
+    currentHash = location.hash;
+    closeLayer();
+    const { path, params } = parseHash();
+    if (!state.user && path !== '/signup') { if (path !== '/login') return go('#/login'); return renderLogin(); }
+    if (state.user && (path === '/login' || path === '/signup' || path === '/')) return go('#/home');
+    if (path === '/signup') return renderSignup();
+    if (path === '/home') return renderHome();
+    if (path === '/profile') return renderProfile();
+    if (path === '/instruments') return renderList(params);
+    const m = path.match(/^\/instruments\/(\d+)$/);
+    if (m) return renderDetail(Number(m[1]));
+    const u = path.match(/^\/users\/(\d+)$/);
+    if (u) return renderUserHome(Number(u[1]));
+    go('#/home');
+  }
+
+  /* ------------------------------------------------------------------
+   * 部品
+   * ------------------------------------------------------------------ */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  // ログイン後のすべての画面で、右上に自分のアイコンを表示する（タップでホームへ）
+  function header(title, { back, right = '' } = {}) {
+    const me = state.user ? `<a class="home-link" href="#/home" aria-label="ホームへ（${esc(state.user.nickname)}）">${avatarHtml('sm')}</a>` : '';
+    return `<header class="top">
+      ${back ? `<button class="icon-btn" data-back="${esc(back)}" aria-label="戻る">←</button>` : ''}
+      <h1>${esc(title)}</h1>${right}${me}
+    </header>`;
+  }
+  function avatarHtml(cls = '', u = { ...state.user, id: ME_ID }) {
+    if (u.avatar) return `<img class="avatar ${cls}" src="${u.avatar}" alt="">`;
+    const initial = [...u.nickname.trim()][0] || '?';
+    const color = u.id === ME_ID ? '' : ` style="background:${AVATAR_COLORS[u.id % AVATAR_COLORS.length]}"`;
+    return `<span class="avatar ${cls}"${color} aria-hidden="true">${esc(initial)}</span>`;
+  }
+  function userGroup(title, users, kind) {
+    const chips = users.map((u, n) => `<a class="user-chip" href="${u.me ? '#/home' : `#/users/${u.id}`}" ${n >= USER_LIST_LIMIT ? 'hidden' : ''}>
+        ${avatarHtml('', u)}<span>${esc(u.nickname)}${u.me ? '<small>（あなた）</small>' : ''}</span></a>`).join('');
+    const rest = users.length - USER_LIST_LIMIT;
+    return `<div class="user-group ${kind}">
+      <div class="user-group-title">${esc(title)}<span>${users.length}人</span></div>
+      ${users.length ? `<div class="user-chips">${chips}</div>` : '<div class="hint">いません</div>'}
+      ${rest > 0 ? `<button class="chip" data-show-all>他${rest}人をすべて表示</button>` : ''}
+    </div>`;
+  }
+  function deptNames(ids) { return ids.map(id => DEPARTMENTS.find(d => d.id === id).name); }
+  function badge(learned) {
+    return learned ? '<span class="badge learned">✓ 習得済み</span>' : '<span class="badge unlearned">未習得</span>';
+  }
+  function bindBack() {
+    view.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => go(b.dataset.back)));
+  }
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg; t.setAttribute('role', 'status');
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 1800);
+  }
+  function closeLayer() { layer.innerHTML = ''; }
+  function dialog({ title, message, ok, okClass = '', cancel = '戻る', onOk }) {
+    layer.innerHTML = `<div class="overlay center" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+      <div class="dialog">
+        <h3 id="dlg-title">${esc(title)}</h3><p>${esc(message)}</p>
+        <div class="actions">
+          <button class="btn ghost" data-act="cancel">${esc(cancel)}</button>
+          <button class="btn ${okClass}" data-act="ok">${esc(ok)}</button>
+        </div>
+      </div></div>`;
+    layer.querySelector('[data-act=cancel]').onclick = closeLayer;
+    layer.querySelector('[data-act=ok]').onclick = () => { closeLayer(); onOk(); };
+    layer.querySelector('.overlay').onclick = e => { if (e.target === e.currentTarget) closeLayer(); };
+    layer.querySelector('[data-act=cancel]').focus();
+  }
+  function confirmDiscard(onDiscard) {
+    dialog({
+      title: '変更を破棄しますか？',
+      message: `保存していない変更が${edit.changes.size}件あります。破棄すると元の状態に戻ります。`,
+      ok: '破棄する', okClass: 'danger', onOk: onDiscard,
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * ログイン・アカウント登録（プロトタイプでは見た目だけ）
+   * ------------------------------------------------------------------ */
+  function renderLogin() {
+    view.innerHTML = `<main>
+      <div class="logo"><div class="mark">器</div><h2>instrument-learning</h2><p>手術器具の名前を、写真で覚えよう</p></div>
+      <form class="card stack" id="login-form" novalidate>
+        <label class="field"><span>メールアドレス</span><input type="email" name="email" autocomplete="email" required></label>
+        <label class="field"><span>パスワード</span><input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="error" id="login-error" hidden></div>
+        <button class="btn" type="submit">ログイン</button>
+      </form>
+      <div class="divider">または</div>
+      <button class="btn secondary" id="demo-btn">デモで試す</button>
+      <p class="hint center">登録せずに、サンプルデータで操作を試せます</p>
+      <p class="center" style="margin-top:24px;font-size:14px;">はじめての方は <a href="#/signup">アカウント登録</a></p>
+    </main>`;
+    view.querySelector('#login-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const err = view.querySelector('#login-error');
+      if (!f.get('email') || !f.get('password')) { err.textContent = 'メールアドレスとパスワードを入力してください'; err.hidden = false; return; }
+      state.user = state.user || { nickname: String(f.get('email')).split('@')[0].slice(0, 20), avatar: null };
+      save(); go('#/home');
+    });
+    view.querySelector('#demo-btn').addEventListener('click', () => {
+      state = { user: { nickname: 'デモユーザー', avatar: null, demo: true }, learned: [...DEMO_LEARNED] };
+      save(); go('#/home');
+    });
+  }
+
+  function renderSignup() {
+    view.innerHTML = `${header('アカウント登録', { back: '#/login' })}<main>
+      <form class="card stack" id="signup-form" novalidate>
+        <label class="field"><span>ニックネーム（必須）</span><input type="text" name="nickname" maxlength="20" required><div class="hint">1〜20文字。あとから変更できます</div></label>
+        <label class="field"><span>メールアドレス</span><input type="email" name="email" autocomplete="email" required></label>
+        <label class="field"><span>パスワード</span><input type="password" name="password" autocomplete="new-password" required></label>
+        <div class="error" id="signup-error" hidden></div>
+        <button class="btn" type="submit">登録してはじめる</button>
+      </form>
+      <p class="hint center" style="margin-top:12px;">プロトタイプのため、入力内容は送信されません</p>
+    </main>`;
+    bindBack();
+    view.querySelector('#signup-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const nickname = String(f.get('nickname')).trim();
+      const err = view.querySelector('#signup-error');
+      const msg = !nickname ? 'ニックネームを入力してください'
+        : [...nickname].length > 20 ? 'ニックネームは20文字以内で入力してください'
+        : !f.get('email') || !f.get('password') ? 'メールアドレスとパスワードを入力してください' : '';
+      if (msg) { err.textContent = msg; err.hidden = false; return; }
+      state = { ...initialState(), user: { nickname, avatar: null } };
+      save(); go('#/home');
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * ホーム
+   * ------------------------------------------------------------------ */
+  function renderHome() {
+    const o = overallProgress();
+    const depts = departmentProgress();
+    view.innerHTML = `${header('ホーム')}<main>
+      <a class="card profile-row" href="#/profile" aria-label="プロフィールを編集">
+        ${avatarHtml()}
+        <div><div class="name">${esc(state.user.nickname)}</div><div class="sub">プロフィールを編集</div></div>
+        <span class="chev">›</span>
+      </a>
+
+      <div class="section-title">全体の学習進捗</div>
+      <div class="card overall">
+        <div class="row">
+          <div class="num">${o.learned}<small> / ${o.total}種類</small></div>
+          <div class="rate">${o.rate}％</div>
+        </div>
+        <div class="bar" role="progressbar" aria-valuenow="${o.rate}" aria-valuemin="0" aria-valuemax="100"><i style="width:${o.rate}%"></i></div>
+      </div>
+
+      <div class="section-title">診療科ごとの学習進捗</div>
+      <div class="card" style="padding:4px 14px;">
+        <ul class="dept-list">
+          ${depts.map(d => `<li><a href="#/instruments?dept=${d.id}">
+            <div class="row"><span class="dname">${esc(d.name)} ›</span>
+              <span class="dnum"><b>${d.learned}</b> / ${d.total}種類（${d.rate}％）</span></div>
+            <div class="bar thin"><i style="width:${d.rate}%"></i></div>
+          </a></li>`).join('')}
+        </ul>
+      </div>
+
+      <div style="margin-top:20px;"><a class="btn" href="#/instruments">すべての器具を見る</a></div>
+    </main>`;
+  }
+
+  /* ------------------------------------------------------------------
+   * プロフィール編集
+   * ------------------------------------------------------------------ */
+  function renderProfile() {
+    let avatar = state.user.avatar;
+    view.innerHTML = `${header('プロフィール編集', { back: '#/home' })}<main>
+      <form class="card stack" id="profile-form" novalidate>
+        <div class="center">
+          <div id="avatar-preview"></div>
+          <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;">
+            <label class="btn small secondary" for="avatar-input">画像を選ぶ</label>
+            <button type="button" class="btn small ghost" id="avatar-clear">画像を削除</button>
+          </div>
+          <input type="file" id="avatar-input" accept="image/jpeg,image/png,image/webp" class="sr-only">
+          <div class="hint">JPEG／PNG／WebP、5MBまで。正方形に切り抜かれます</div>
+          <div class="error" id="avatar-error" hidden></div>
+        </div>
+        <label class="field"><span>ニックネーム</span><input type="text" name="nickname" maxlength="20" value="${esc(state.user.nickname)}" required><div class="hint">1〜20文字</div></label>
+        <div class="error" id="nick-error" hidden></div>
+        <p class="hint">ニックネームとプロフィール画像は、あなたにだけ表示されます。</p>
+        <button class="btn" type="submit">保存する</button>
+      </form>
+      <div style="margin-top:40px;"><button class="btn ghost" id="logout-btn">ログアウト</button></div>
+    </main>`;
+    bindBack();
+    view.querySelector('#logout-btn').addEventListener('click', () => {
+      dialog({ title: 'ログアウトしますか？', message: '', ok: 'ログアウト', cancel: 'キャンセル', onOk: () => { state.user = null; save(); go('#/login'); } });
+    });
+    const preview = view.querySelector('#avatar-preview');
+    const paint = () => {
+      const initial = [...(view.querySelector('[name=nickname]').value.trim() || state.user.nickname)][0] || '?';
+      preview.innerHTML = avatar ? `<img class="avatar lg" src="${avatar}" alt="プロフィール画像">` : `<span class="avatar lg">${esc(initial)}</span>`;
+      view.querySelector('#avatar-clear').disabled = !avatar;
+    };
+    paint();
+    view.querySelector('[name=nickname]').addEventListener('input', paint);
+    view.querySelector('#avatar-clear').addEventListener('click', () => { avatar = null; paint(); });
+    view.querySelector('#avatar-input').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      const err = view.querySelector('#avatar-error');
+      err.hidden = true;
+      if (!file) return;
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { err.textContent = 'JPEG／PNG／WebPの画像を選んでください'; err.hidden = false; return; }
+      if (file.size > 5 * 1024 * 1024) { err.textContent = '5MB以下の画像を選んでください'; err.hidden = false; return; }
+      try { avatar = await cropSquare(file, 256); paint(); }
+      catch { err.textContent = '画像を読み込めませんでした'; err.hidden = false; }
+    });
+    view.querySelector('#profile-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const nickname = view.querySelector('[name=nickname]').value.trim();
+      const err = view.querySelector('#nick-error');
+      if (!nickname || [...nickname].length > 20) { err.textContent = 'ニックネームは1〜20文字で入力してください'; err.hidden = false; return; }
+      state.user = { ...state.user, nickname, avatar };
+      save(); toast('プロフィールを保存しました'); go('#/home');
+    });
+  }
+
+  function cropSquare(file, size) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(img.width, img.height);
+        const c = document.createElement('canvas');
+        c.width = c.height = size;
+        c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(); };
+      img.src = url;
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * 器具一覧
+   * ------------------------------------------------------------------ */
+  function listQuery(params) {
+    return {
+      q: params.get('q') || '',
+      status: ['learned', 'unlearned'].includes(params.get('status')) ? params.get('status') : 'all',
+      depts: (params.get('dept') || '').split(',').map(Number).filter(id => DEPARTMENTS.some(d => d.id === id)),
+    };
+  }
+  function listHash({ q, status, depts }) {
+    const p = new URLSearchParams();
+    if (q) p.set('q', q);
+    if (status !== 'all') p.set('status', status);
+    if (depts.length) p.set('dept', depts.join(','));
+    const s = p.toString();
+    return '#/instruments' + (s ? '?' + s : '');
+  }
+  // 編集中は、変更後の状態で表示する
+  const shownLearned = id => edit && edit.changes.has(id) ? edit.changes.get(id) : isLearned(id);
+
+  function filterInstruments({ q, status, depts }) {
+    const needle = q.trim().toLowerCase();
+    return INSTRUMENTS.filter(i =>
+      (!needle || i.name.toLowerCase().includes(needle)) &&
+      (status === 'all' || (status === 'learned') === isLearned(i.id)) &&
+      (depts.length === 0 || i.departmentIds.some(id => depts.includes(id)))
+    );
+  }
+
+  function renderList(params) {
+    let query = listQuery(params);
+    lastListHash = listHash(query);
+
+    // 検索欄などの操作部分は最初に1回だけ作り、以後は結果の部分だけを描き直す
+    // （入力欄を作り直すと、日本語の変換中の文字が消えてしまうため）
+    view.innerHTML = `${header('器具一覧', { back: '#/home', right: '<span id="header-right"></span>' })}<main id="list-main">
+      <div class="toolbar">
+        <label class="search"><span aria-hidden="true">🔍</span><span class="sr-only">器具名で検索</span>
+          <input type="search" id="q" placeholder="器具名で検索（例：ペア）" value="${esc(query.q)}" autocomplete="off" enterkeyhint="search"></label>
+        <div class="seg" role="radiogroup" aria-label="習得状況">
+          ${[['all', 'すべて'], ['learned', '習得済み'], ['unlearned', '未習得']].map(([v, l]) =>
+            `<label><input type="radio" name="status" value="${v}" ${query.status === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+        </div>
+        <div class="filter-row" id="filter-row"></div>
+      </div>
+      <div id="list-body"></div>
+    </main>
+    <div id="edit-bar-slot"></div>`;
+    bindBack();
+
+    const setQuery = patch => {
+      query = { ...query, ...patch };
+      const next = listHash(query);
+      history.replaceState(null, '', next);
+      currentHash = next;
+      lastListHash = next;
+      paint();
+    };
+
+    function paintFilters() {
+      const row = view.querySelector('#filter-row');
+      row.innerHTML = `<button class="chip ${query.depts.length ? 'on' : ''}" id="dept-btn">診療科${query.depts.length ? `（${query.depts.length}）` : ''} ▾</button>
+        ${query.depts.map(id => `<button class="chip on" data-remove-dept="${id}">${esc(deptNames([id])[0])} ×</button>`).join('')}`;
+      row.querySelector('#dept-btn').addEventListener('click', () => openDeptSheet(query.depts, depts => setQuery({ depts })));
+      row.querySelectorAll('[data-remove-dept]').forEach(b => b.addEventListener('click', () =>
+        setQuery({ depts: query.depts.filter(id => id !== Number(b.dataset.removeDept)) })));
+      view.querySelectorAll('[name=status]').forEach(r => { r.checked = r.value === query.status; });
+      const q = view.querySelector('#q');
+      if (document.activeElement !== q && q.value !== query.q) q.value = query.q;
+    }
+
+    function paintBody() {
+      const items = filterInstruments(query);
+      const filtered = query.q || query.status !== 'all' || query.depts.length;
+      const body = view.querySelector('#list-body');
+      body.innerHTML = `${edit ? '<div class="edit-banner">編集モード：カードをタップして習得状況を切り替え、最後に「保存」を押してください</div>' : ''}
+        <div class="result-meta"><span>${items.length}種類</span>${filtered ? '<button class="chip" id="clear-btn">条件をクリア</button>' : ''}</div>
+        ${items.length ? `<div class="grid">${items.map(itemCard).join('')}</div>` : '<div class="empty">条件に合う器具がありません</div>'}`;
+      const clear = body.querySelector('#clear-btn');
+      if (clear) clear.addEventListener('click', () => { view.querySelector('#q').value = ''; setQuery({ q: '', status: 'all', depts: [] }); });
+      body.querySelectorAll('.item').forEach(el => el.addEventListener('click', () => {
+        const id = Number(el.dataset.id);
+        if (!edit) return go(`#/instruments/${id}`);
+        const next = !shownLearned(id);
+        next === isLearned(id) ? edit.changes.delete(id) : edit.changes.set(id, next);
+        paintBody(); paintEditBar();
+      }));
+    }
+
+    function paintEditBar() {
+      const right = view.querySelector('#header-right');
+      const slot = view.querySelector('#edit-bar-slot');
+      view.querySelector('#list-main').classList.toggle('with-bar', !!edit);
+      if (!edit) {
+        right.innerHTML = '<button class="btn small secondary" id="edit-btn">編集</button>';
+        right.querySelector('#edit-btn').addEventListener('click', () => { edit = { changes: new Map() }; paint(); });
+        slot.innerHTML = '';
+        return;
+      }
+      right.innerHTML = '';
+      slot.innerHTML = `<div class="edit-bar">
+        <div class="count">変更 <b>${edit.changes.size}</b> 件</div>
+        <button class="btn small ghost" id="cancel-btn">キャンセル</button>
+        <button class="btn small" id="save-btn" ${edit.changes.size ? '' : 'disabled'}>保存</button>
+      </div>`;
+      slot.querySelector('#cancel-btn').addEventListener('click', () => {
+        if (edit.changes.size === 0) { edit = null; return paint(); }
+        confirmDiscard(() => { edit = null; paint(); });
+      });
+      slot.querySelector('#save-btn').addEventListener('click', () => {
+        const n = edit.changes.size;
+        edit.changes.forEach((v, id) => setLearned(id, v));
+        save(); edit = null;
+        toast(`${n}件の習得状況を保存しました`);
+        paint();
+      });
+    }
+
+    function paint() { paintFilters(); paintBody(); paintEditBar(); }
+
+    // 検索：変換中（未確定の文字があるとき）は絞り込まず、確定してから反映する
+    const qInput = view.querySelector('#q');
+    let timer;
+    const scheduleSearch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setQuery({ q: qInput.value }), 200);
+    };
+    qInput.addEventListener('input', e => { if (!e.isComposing) scheduleSearch(); });
+    qInput.addEventListener('compositionend', scheduleSearch);
+    qInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) qInput.blur(); });
+    view.querySelectorAll('[name=status]').forEach(r => r.addEventListener('change', () => setQuery({ status: r.value })));
+
+    paint();
+  }
+
+  function itemCard(i) {
+    const learned = shownLearned(i.id);
+    const changed = edit && edit.changes.has(i.id);
+    return `<button class="item ${changed ? 'changed' : ''}" data-id="${i.id}" aria-label="${esc(i.name)}（${learned ? '習得済み' : '未習得'}）${edit ? '：タップで切り替え' : ''}">
+      <img src="${i.image}" alt="" loading="lazy">
+      ${badge(learned)}
+      ${edit ? `<span class="check ${learned ? 'on' : ''}" aria-hidden="true">${learned ? '✓' : ''}</span>` : ''}
+      <div class="body"><div class="iname">${esc(i.name)}</div><div class="idepts">${esc(deptNames(i.departmentIds).join('・'))}</div></div>
+    </button>`;
+  }
+
+  function openDeptSheet(selected, onApply) {
+    const counts = Object.fromEntries(DEPARTMENTS.map(d => [d.id, INSTRUMENTS.filter(i => i.departmentIds.includes(d.id)).length]));
+    layer.innerHTML = `<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet">
+      <h3 id="sheet-title">診療科で絞り込む</h3>
+      <p class="hint" style="margin-top:-6px;">複数選ぶと、いずれかの診療科に含まれる器具を表示します</p>
+      <ul class="check-list">${DEPARTMENTS.map(d => `<li><label>
+        <input type="checkbox" value="${d.id}" ${selected.includes(d.id) ? 'checked' : ''}> ${esc(d.name)}<span class="cnt">${counts[d.id]}種類</span>
+      </label></li>`).join('')}</ul>
+      <div class="actions">
+        <button class="btn ghost" data-act="none">選択を解除</button>
+        <button class="btn" data-act="apply">この条件で表示</button>
+      </div></div></div>`;
+    const ov = layer.querySelector('.overlay');
+    ov.onclick = e => { if (e.target === ov) closeLayer(); };
+    layer.querySelector('[data-act=none]').onclick = () => layer.querySelectorAll('input').forEach(c => { c.checked = false; });
+    layer.querySelector('[data-act=apply]').onclick = () => {
+      const ids = [...layer.querySelectorAll('input:checked')].map(c => Number(c.value));
+      closeLayer(); onApply(ids);
+    };
+  }
+
+  /* ------------------------------------------------------------------
+   * 器具詳細
+   * ------------------------------------------------------------------ */
+  function renderDetail(id) {
+    const i = INSTRUMENTS.find(x => x.id === id);
+    if (!i) return go('#/instruments');
+    const learned = isLearned(id);
+    const ev = everyoneProgress(id);
+    const back = prevHash.startsWith('#/users/') ? prevHash : lastListHash;
+    view.innerHTML = `${header('器具詳細', { back })}<main class="detail">
+      <img class="photo" src="${i.image}" alt="${esc(i.name)}の写真">
+      <div class="credit">画像：${esc(i.credit)}</div>
+      <h2>${esc(i.name)}</h2>
+      <div class="tags">${i.departmentIds.map(did => `<a class="tag" href="#/instruments?dept=${did}">${esc(deptNames([did])[0])}</a>`).join('')}</div>
+
+      <div class="section-title">自分の習得状況</div>
+      <div class="card stack">
+        <div class="status-row">
+          <div><div class="label">${learned ? '習得済み' : '未習得'}</div><div class="hint">スイッチで切り替えられます</div></div>
+          <label class="switch"><input type="checkbox" id="learned-switch" ${learned ? 'checked' : ''} aria-label="習得済みにする"><span class="slider"></span></label>
+        </div>
+        <div class="guide">写真を見ただけで名前が言えたら『習得済み』にしましょう</div>
+      </div>
+
+      <div class="section-title">みんなの習得状況</div>
+      <div class="card everyone">
+        <div class="big">${ev.members}人中${ev.learned}人が習得済み（${ev.rate}％）</div>
+        <div class="bar thin" style="margin-top:8px;"><i style="width:${ev.rate}%"></i></div>
+        <div class="hint" style="margin-top:6px;">あなたを含む、登録している全ユーザーの人数です</div>
+        ${userGroup('覚えている人', ev.learnedUsers, 'learned')}
+        ${userGroup('まだの人', ev.unlearnedUsers, 'unlearned')}
+        <p class="hint" style="margin-top:12px;">アイコンをタップすると、その人のホーム画面を見られます</p>
+      </div>
+    </main>`;
+    bindBack();
+    view.querySelectorAll('[data-show-all]').forEach(b => b.addEventListener('click', () => {
+      b.closest('.user-group').querySelectorAll('.user-chip[hidden]').forEach(el => { el.hidden = false; });
+      b.remove();
+    }));
+    view.querySelector('#learned-switch').addEventListener('change', e => {
+      setLearned(id, e.target.checked); save();
+      toast(e.target.checked ? '習得済みにしました' : '未習得に戻しました');
+      renderDetail(id);
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * 他のユーザーのホーム（閲覧専用）
+   * ------------------------------------------------------------------ */
+  function renderUserHome(userId) {
+    if (userId === ME_ID) return go('#/home');
+    const u = SAMPLE_USERS.find(x => x.id === userId);
+    if (!u) return go('#/home');
+    const has = userHas(u);
+    const o = overallProgress(has);
+    const depts = departmentProgress(has);
+    const learnedItems = INSTRUMENTS.filter(i => has(i.id));
+    const back = prevHash.startsWith('#/instruments/') ? prevHash : '#/home';
+    view.innerHTML = `${header(`${u.nickname}さんのホーム`, { back })}<main>
+      <div class="card profile-row">
+        ${avatarHtml('', u)}
+        <div><div class="name">${esc(u.nickname)}</div><div class="sub">閲覧のみ（変更はできません）</div></div>
+      </div>
+
+      <div class="section-title">全体の学習進捗</div>
+      <div class="card overall">
+        <div class="row">
+          <div class="num">${o.learned}<small> / ${o.total}種類</small></div>
+          <div class="rate">${o.rate}％</div>
+        </div>
+        <div class="bar"><i style="width:${o.rate}%"></i></div>
+      </div>
+
+      <div class="section-title">診療科ごとの学習進捗</div>
+      <div class="card" style="padding:4px 14px;">
+        <ul class="dept-list">
+          ${depts.map(d => `<li><div class="dept-static">
+            <div class="row"><span class="dname">${esc(d.name)}</span>
+              <span class="dnum"><b>${d.learned}</b> / ${d.total}種類（${d.rate}％）</span></div>
+            <div class="bar thin"><i style="width:${d.rate}%"></i></div>
+          </div></li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="section-title">習得済みの器具（${learnedItems.length}種類）</div>
+      ${learnedItems.length ? `<div class="grid">${learnedItems.map(i => `<a class="item" href="#/instruments/${i.id}">
+        <img src="${i.image}" alt="" loading="lazy">
+        <div class="body"><div class="iname">${esc(i.name)}</div><div class="idepts">${esc(deptNames(i.departmentIds).join('・'))}</div></div>
+      </a>`).join('')}</div>` : '<div class="card empty">まだ習得済みの器具はありません</div>'}
+    </main>`;
+    bindBack();
+  }
+
+  /* ------------------------------------------------------------------
+   * 仮画像（器具名と診療科の色からSVGを作る）
+   * ------------------------------------------------------------------ */
+  function placeholderImage(name, color) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+      <rect width="400" height="300" fill="${color}" opacity="0.12"/>
+      <g fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" opacity="0.55">
+        <circle cx="120" cy="205" r="26"/><circle cx="180" cy="225" r="26"/>
+        <path d="M140 186 L300 70"/><path d="M196 202 L292 82"/>
+        <path d="M168 168 l14 14"/>
+      </g>
+      <text x="200" y="282" text-anchor="middle" font-size="20" fill="${color}" font-family="sans-serif">仮画像</text>
+    </svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    dialog({
+      title: 'プロトタイプを初期化しますか？', message: 'ログイン状態・習得状況・プロフィールがすべて消えます。',
+      ok: '初期化する', okClass: 'danger', cancel: 'キャンセル',
+      onOk: () => { edit = null; localStorage.removeItem(STORE_KEY); state = initialState(); go('#/login'); route(); },
+    });
+  });
+
+  route();
+})();
+</script>
+</body>
+</html>
