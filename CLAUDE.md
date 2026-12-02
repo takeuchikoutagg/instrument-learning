@@ -19,7 +19,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## コマンド
 
-まだコードがないため未記載。環境を作ったら、起動・テスト（単体テストの実行方法を含む）・CSV取り込みのコマンドをここに追記する。
+リポジトリのルートで実行する。画面（`frontend/`）とCSV取り込みのコマンドは、作ったときに追記する。
+
+```bash
+docker compose up                                               # 起動（DB＋Rails、http://localhost:3000）
+docker compose run --rm backend bin/rails db:prepare            # DBの作成・マイグレーション（開発用）
+docker compose run --rm -e RAILS_ENV=test backend bin/rails db:prepare  # DBの作成（テスト用）
+docker compose run --rm backend bundle exec rspec               # サーバー側のテストをすべて実行
+docker compose run --rm backend bundle exec rspec spec/models/user_spec.rb      # 1ファイルだけ実行
+docker compose run --rm backend bundle exec rspec spec/models/user_spec.rb:10   # 指定した行のテストだけ実行
+docker compose run --rm backend bin/rubocop                     # コードの書き方の確認
+docker compose run --rm backend bin/brakeman                    # セキュリティの確認
+```
+
+Gem を追加したら `docker compose run --rm backend bundle install` を実行する。
 
 ## 設計上の重要な約束事
 
