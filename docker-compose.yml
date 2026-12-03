@@ -1,4 +1,4 @@
-# 開発環境（docker compose up で起動）
+# 開発環境（docker compose up で DB・Rails・画面を起動）
 services:
   db:
     image: postgres:17
@@ -29,6 +29,21 @@ services:
       db:
         condition: service_healthy
 
+  frontend:
+    image: node:22
+    working_dir: /app
+    command: bash -c "npm install && npm run dev -- --host 0.0.0.0"
+    environment:
+      API_PROXY_TARGET: http://backend:3000
+    volumes:
+      - ./frontend:/app
+      - node-modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
 volumes:
   db-data:
   bundle:
+  node-modules:

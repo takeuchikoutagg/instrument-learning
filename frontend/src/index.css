@@ -1,0 +1,97 @@
+@import 'tailwindcss';
+
+/* プロトタイプ（prototype/index.html）の色・角丸をそのまま使う */
+@theme {
+  --color-brand: #0f766e;
+  --color-brand-weak: #ccfbf1;
+  --color-brand-ink: #134e4a;
+  --color-ink: #1f2937;
+  --color-muted: #6b7280;
+  --color-line: #e5e7eb;
+  --color-bg: #f6f7f9;
+  --color-card: #ffffff;
+  --color-danger: #b91c1c;
+  --radius-card: 14px;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-ink;
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    cursor: pointer;
+  }
+  a {
+    color: var(--color-brand);
+  }
+}
+
+/* プロトタイプで何度も使う部品。見た目はプロトタイプと同じにする */
+@layer components {
+  .app {
+    @apply mx-auto flex min-h-dvh max-w-[560px] flex-col;
+  }
+
+  .top-header {
+    @apply sticky top-0 z-10 flex min-h-14 items-center gap-2 border-b border-line bg-card px-3 py-2.5;
+  }
+  .top-header h1 {
+    @apply m-0 flex-1 truncate text-[17px] font-bold;
+  }
+  .icon-btn {
+    @apply rounded-[10px] border-none bg-transparent p-2 text-[15px] active:bg-bg;
+  }
+
+  .page {
+    @apply flex-1 px-3.5 pt-4 pb-8;
+  }
+
+  .card {
+    @apply rounded-card bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,.05)];
+  }
+  .stack > * + * {
+    margin-top: 14px;
+  }
+
+  .btn {
+    @apply inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-transparent bg-brand px-4 py-3 text-[15px] font-semibold text-white no-underline disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .btn-secondary {
+    @apply border-brand bg-card text-brand;
+  }
+  .btn-ghost {
+    @apply border-line bg-transparent text-muted;
+  }
+
+  .field {
+    @apply block;
+  }
+  .field > span {
+    @apply mb-1 block text-[13px] text-muted;
+  }
+  .field input {
+    @apply w-full rounded-[10px] border border-line bg-white p-3 text-base focus:border-transparent focus:outline-2 focus:outline-offset-1 focus:outline-brand;
+  }
+  .hint {
+    @apply mt-1 text-xs text-muted;
+  }
+  .error {
+    @apply mt-1 text-[13px] text-danger;
+  }
+
+  .avatar {
+    @apply inline-grid size-11 flex-none place-items-center overflow-hidden rounded-full bg-[#64748b] object-cover text-lg font-bold text-white;
+  }
+  .avatar-sm {
+    @apply size-[34px] text-sm;
+  }
+  .avatar-lg {
+    @apply size-24 text-[40px];
+  }
+  .home-link {
+    @apply inline-flex flex-none rounded-full no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand;
+  }
+}
