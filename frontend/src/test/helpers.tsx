@@ -22,6 +22,12 @@ export function mockFetch(handler: Handler) {
 
 export const me = { id: 1, nickname: 'たなか', avatar_url: null }
 export const unauthorized = { status: 401, body: { errors: { base: ['ログインしてください'] } } }
+export const emptyProgress = { overall: { total: 0, learned: 0, rate: 0 }, departments: [] }
+
+// ログイン中の状態。/api/progress には進捗、それ以外には自分の情報を返す
+export function loggedIn(url: string): MockResponse {
+  return url === '/api/progress' ? { status: 200, body: emptyProgress } : { status: 200, body: me }
+}
 
 function CurrentPath() {
   return <div data-testid="path">{useLocation().pathname}</div>

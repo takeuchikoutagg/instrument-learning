@@ -1,11 +1,11 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { me, mockFetch, renderApp } from '../test/helpers'
+import { loggedIn, mockFetch, renderApp } from '../test/helpers'
 
 describe('プロフィール編集画面のログアウト', () => {
   it('確認で「キャンセル」を押すと何もしない', async () => {
-    const fetch = mockFetch(() => ({ status: 200, body: me }))
+    const fetch = mockFetch(loggedIn)
     renderApp('/profile')
 
     await userEvent.click(await screen.findByRole('button', { name: 'ログアウト' }))
@@ -17,7 +17,7 @@ describe('プロフィール編集画面のログアウト', () => {
   })
 
   it('確認で「ログアウト」を押すとログアウトしてログイン画面へ', async () => {
-    const fetch = mockFetch((_url, init) => (init.method === 'DELETE' ? { status: 204 } : { status: 200, body: me }))
+    const fetch = mockFetch((url, init) => (init.method === 'DELETE' ? { status: 204 } : loggedIn(url)))
     renderApp('/profile')
 
     await userEvent.click(await screen.findByRole('button', { name: 'ログアウト' }))

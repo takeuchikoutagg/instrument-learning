@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { me, mockFetch, renderApp, unauthorized } from '../test/helpers'
+import { loggedIn, me, mockFetch, renderApp, unauthorized } from '../test/helpers'
 
 describe('ログイン画面', () => {
   it('空欄で送るとエラーを表示し、API は呼ばない', async () => {
@@ -15,13 +15,13 @@ describe('ログイン画面', () => {
   })
 
   it('ログインに成功するとホームへ移動する', async () => {
-    let loggedIn = false
+    let loggedInNow = false
     mockFetch((url) => {
       if (url === '/api/session') {
-        loggedIn = true
+        loggedInNow = true
         return { status: 200, body: me }
       }
-      return loggedIn ? { status: 200, body: me } : unauthorized
+      return loggedInNow ? loggedIn(url) : unauthorized
     })
     renderApp('/login')
 
