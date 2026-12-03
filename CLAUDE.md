@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 新人スタッフが手術器具の名称を覚えるための学習Webアプリ。習得状況は自己申告制で、個人の進捗を可視化する。転職用ポートフォリオも兼ねており、URLで公開して採用担当者が実際に触れる状態にする。
 
-仕様の正本は [docs/requirements.md](docs/requirements.md)、作り方の正本は [docs/design.md](docs/design.md)。仕様や実装に関わる作業の前に必ず読むこと。画面の見た目と動きは [prototype/index.html](prototype/index.html) を参考にする。
+仕様の正本は [docs/requirements.md](docs/requirements.md)、作り方の正本は [docs/design.md](docs/design.md)。仕様や実装に関わる作業の前に必ず読むこと。画面の見た目・文言・動きは [prototype/index.html](prototype/index.html) を**前提**にする（承認済みのプロトタイプを、本物の API につないで再現する）。
 
 ## 技術スタック（決定済み）
 
@@ -56,6 +56,8 @@ Gem を追加したら `docker compose run --rm backend bundle install` を実�
 - 開発対象外（要件定義書11章）の機能は作らない。
 - 成果物や実装ステップを1つ終えるごとに止まり、ユーザーの確認を得てから次に進む。指示があるまで次の段階（特に実装）を始めない。
 - コミットはユーザーに確認してから行う。
+- 実装は**機能ごと**に、バックエンド → フロントエンドの順で行う（順番は設計書15章）。1つの機能は1つのブランチ・1つのプルリクエストにまとめ、バックエンドとフロントエンドがそれぞれ終わったところで止まって確認を得る。
+- 画面はプロトタイプに合わせて作る。プロトタイプと違う見た目・動きにしたいときや、プロトタイプにない部分（読み込み中・通信エラーの表示など）は、勝手に決めずに提案して確認する。
 
 ## ブランチの運用
 
