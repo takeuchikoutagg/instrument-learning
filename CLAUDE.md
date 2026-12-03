@@ -19,10 +19,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## コマンド
 
-リポジトリのルートで実行する。画面（`frontend/`）とCSV取り込みのコマンドは、作ったときに追記する。
+リポジトリのルートで実行する。CSV取り込みのコマンドは、作ったときに追記する。
 
 ```bash
-docker compose up                                               # 起動（DB＋Rails、http://localhost:3000）
+docker compose up                                               # 起動（DB＋Rails＋画面）。画面は http://localhost:5173 で開く
 docker compose run --rm backend bin/rails db:prepare            # DBの作成・マイグレーション（開発用）
 docker compose run --rm -e RAILS_ENV=test backend bin/rails db:prepare  # DBの作成（テスト用）
 docker compose run --rm backend bundle exec rspec               # サーバー側のテストをすべて実行
@@ -33,6 +33,20 @@ docker compose run --rm backend bin/brakeman                    # セキュリ�
 ```
 
 Gem を追加したら `docker compose run --rm backend bundle install` を実行する。
+
+画面（`frontend/`）：
+
+```bash
+docker compose run --rm --no-deps frontend npm test                           # 画面のテストをすべて実行（Vitest）
+docker compose run --rm --no-deps frontend npx vitest run src/pages/LoginPage.test.tsx   # 1ファイルだけ実行
+docker compose run --rm --no-deps frontend npx vitest run -t "空欄で送ると"    # 名前で絞って実行
+docker compose run --rm --no-deps frontend npm run lint                       # ESLint
+docker compose run --rm --no-deps frontend npm run typecheck                  # 型チェック
+docker compose run --rm --no-deps frontend npm run build                      # ビルド
+```
+
+ライブラリを追加するときは `docker compose run --rm --no-deps frontend npm install <名前>` を使う（`node_modules` は Docker のボリュームにある）。
+TypeScript は 6.0 系を使う（ESLint の TypeScript 対応である typescript-eslint が、まだ 7 に対応していないため）。
 
 ## 設計上の重要な約束事
 

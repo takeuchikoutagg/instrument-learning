@@ -1,0 +1,30 @@
+import { Link, useNavigate } from 'react-router'
+import { useMe } from '../api/auth'
+import { Avatar } from './Avatar'
+
+type Props = {
+  title: string
+  back?: string
+}
+
+// ログイン後のすべての画面で、右上に自分のアイコンを表示する（タップでホームへ。要件12章）
+export function Header({ title, back }: Props) {
+  const navigate = useNavigate()
+  const { data: me } = useMe()
+
+  return (
+    <header className="top-header">
+      {back && (
+        <button type="button" className="icon-btn" aria-label="戻る" onClick={() => navigate(back)}>
+          ←
+        </button>
+      )}
+      <h1>{title}</h1>
+      {me && (
+        <Link className="home-link" to="/" aria-label={`ホームへ（${me.nickname}）`}>
+          <Avatar nickname={me.nickname} avatarUrl={me.avatar_url} size="sm" />
+        </Link>
+      )}
+    </header>
+  )
+}
