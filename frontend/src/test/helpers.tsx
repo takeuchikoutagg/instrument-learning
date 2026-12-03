@@ -30,7 +30,8 @@ export function loggedIn(url: string): MockResponse {
 }
 
 function CurrentPath() {
-  return <div data-testid="path">{useLocation().pathname}</div>
+  const location = useLocation()
+  return <div data-testid="path">{location.pathname + location.search}</div>
 }
 
 export function renderApp(path: string) {

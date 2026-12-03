@@ -95,3 +95,70 @@
     @apply inline-flex flex-none rounded-full no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand;
   }
 }
+
+/* 器具一覧（プロトタイプの .toolbar・.seg・.chip・.item・.badge・.sheet） */
+@layer components {
+  .btn-sm {
+    @apply w-auto rounded-[10px] px-3 py-[7px] text-sm;
+  }
+
+  .toolbar {
+    @apply sticky top-14 z-[9] -mx-3.5 -mt-4 mb-2 bg-bg px-3.5 pt-2.5 pb-2;
+  }
+  .search {
+    @apply flex items-center gap-1.5 rounded-xl border border-line bg-white px-2.5;
+  }
+  .search input {
+    @apply flex-1 border-none bg-transparent px-0.5 py-[11px] text-base outline-none;
+  }
+  .seg {
+    @apply mt-2 grid grid-cols-3 rounded-[10px] bg-line p-[3px];
+  }
+  .seg label {
+    @apply cursor-pointer text-center text-sm;
+  }
+  .seg input {
+    @apply pointer-events-none absolute opacity-0;
+  }
+  .seg span {
+    @apply block rounded-lg py-1.5;
+  }
+  .seg input:checked + span {
+    @apply bg-white font-bold shadow-[0_1px_2px_rgba(0,0,0,.1)];
+  }
+  .seg input:focus-visible + span {
+    @apply outline-2 outline-brand;
+  }
+  .filter-row {
+    @apply mt-2 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none];
+  }
+  .chip {
+    @apply flex-none rounded-full border border-line bg-white px-3 py-[5px] text-[13px] whitespace-nowrap;
+  }
+  .chip-on {
+    @apply border-brand bg-brand-weak font-semibold text-brand-ink;
+  }
+
+  .item {
+    @apply relative block w-full overflow-hidden rounded-card border-2 border-transparent bg-card p-0 text-left text-inherit no-underline shadow-[0_1px_2px_rgba(0,0,0,.05)];
+  }
+  .item img {
+    @apply block aspect-[4/3] w-full bg-[#eef2f7] object-cover;
+  }
+  .badge {
+    @apply inline-flex items-center gap-[3px] rounded-full px-2 py-0.5 text-[11px] font-bold;
+  }
+  .badge-learned {
+    @apply bg-brand text-white;
+  }
+  .badge-unlearned {
+    @apply bg-[#f3f4f6] text-muted;
+  }
+
+  .sheet-overlay {
+    @apply fixed inset-0 z-50 flex items-end justify-center bg-[rgba(15,23,42,.45)];
+  }
+  .sheet {
+    @apply max-h-[80vh] w-full max-w-[560px] overflow-auto rounded-t-[18px] bg-white px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))];
+  }
+}

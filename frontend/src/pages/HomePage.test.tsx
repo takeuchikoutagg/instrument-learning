@@ -32,25 +32,24 @@ describe('ホーム画面', () => {
 
     await screen.findByText('31％')
     const items = screen.getAllByRole('listitem')
-    expect(items.map((li) => within(li).getByText(/外科|その他/).textContent)).toEqual(['整形外科', '消化器外科', 'その他'])
+    expect(items.map((li) => within(li).getByText(/外科|その他/).textContent)).toEqual(['整形外科 ›', '消化器外科 ›', 'その他 ›'])
     expect(items[1]).toHaveTextContent('7 / 13種類（54％）')
     expect(screen.getByRole('progressbar', { name: '消化器外科の習得率' })).toHaveAttribute('aria-valuenow', '54')
   })
 
-  it('診療科の行は、器具一覧ができるまでリンクにしない', async () => {
+  it('診療科の行は、その診療科で絞り込んだ器具一覧へのリンク', async () => {
     mockApi()
     renderApp('/')
 
-    await screen.findByText('31％')
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/', '/profile'])
+    expect(await screen.findByRole('link', { name: /^消化器外科 ›/ })).toHaveAttribute('href', '/instruments?dept=2')
+    expect(screen.getByRole('link', { name: /^その他 ›/ })).toHaveAttribute('href', '/instruments?dept=5')
   })
 
-  it('「すべての器具を見る」は準備中のため押せない', async () => {
+  it('「すべての器具を見る」は条件なしの器具一覧へのリンク', async () => {
     mockApi()
     renderApp('/')
 
-    expect(await screen.findByRole('button', { name: 'すべての器具を見る' })).toBeDisabled()
-    expect(screen.getByText('器具一覧は準備中です')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'すべての器具を見る' })).toHaveAttribute('href', '/instruments')
   })
 
   it('進捗を取得できないときは通信エラーを表示する', async () => {
