@@ -8,5 +8,6 @@ Rails.application.routes.draw do
     resource :me, only: :show, controller: "mes"
     resource :progress, only: :show
     resources :departments, only: :index
+    resources :instruments, only: :index
   end
 end

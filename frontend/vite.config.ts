@@ -13,6 +13,11 @@ export default defineConfig({
         target: process.env.API_PROXY_TARGET ?? 'http://localhost:3000',
         changeOrigin: false,
       },
+      // 器具の写真（Active Storage）
+      '/rails/active_storage': {
+        target: process.env.API_PROXY_TARGET ?? 'http://localhost:3000',
+        changeOrigin: false,
+      },
     },
   },
   test: {

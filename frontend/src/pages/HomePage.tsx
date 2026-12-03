@@ -60,15 +60,17 @@ export function HomePage() {
           {progress ? (
             <ul className="m-0 list-none p-0">
               {progress.departments.map((d) => (
-                // 段階4で、その診療科で絞り込んだ器具一覧へのリンクにする
-                <li key={d.id} className="border-line px-1 py-3 [&+&]:border-t">
-                  <div className="mb-1.5 flex items-baseline justify-between">
-                    <span className="font-semibold">{d.name}</span>
-                    <span className="text-[13px] text-muted">
-                      <b className="text-[15px] text-ink">{d.learned}</b> / {d.total}種類（{d.rate}％）
-                    </span>
-                  </div>
-                  <ProgressBar rate={d.rate} thin label={`${d.name}の習得率`} />
+                // 選ぶと、その診療科で絞り込んだ器具一覧を開く（要件4-2）
+                <li key={d.id} className="border-line [&+&]:border-t">
+                  <Link to={`/instruments?dept=${d.id}`} className="block px-1 py-3 text-inherit no-underline">
+                    <div className="mb-1.5 flex items-baseline justify-between">
+                      <span className="font-semibold">{d.name} ›</span>
+                      <span className="text-[13px] text-muted">
+                        <b className="text-[15px] text-ink">{d.learned}</b> / {d.total}種類（{d.rate}％）
+                      </span>
+                    </div>
+                    <ProgressBar rate={d.rate} thin label={`${d.name}の習得率`} />
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -80,11 +82,9 @@ export function HomePage() {
         </div>
 
         <div className="mt-5">
-          {/* 器具一覧は段階4で作る。それまでは押せない */}
-          <button type="button" className="btn" disabled>
+          <Link to="/instruments" className="btn">
             すべての器具を見る
-          </button>
-          <p className="hint text-center">器具一覧は準備中です</p>
+          </Link>
         </div>
       </main>
     </>
