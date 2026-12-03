@@ -4,6 +4,7 @@ class User < ApplicationRecord
 
   has_secure_password
   has_many :sessions, dependent: :delete_all
+  has_many :instrument_learnings, dependent: :delete_all
 
   # regular：通常のユーザー、sample：サンプルユーザー、demo：「デモで試す」で作られたユーザー
   enum :kind, { regular: "regular", sample: "sample", demo: "demo" }, prefix: true, validate: true

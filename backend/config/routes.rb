@@ -6,5 +6,7 @@ Rails.application.routes.draw do
     resource :registration, only: :create
     resource :session, only: %i[create destroy]
     resource :me, only: :show, controller: "mes"
+    resource :progress, only: :show
+    resources :departments, only: :index
   end
 end

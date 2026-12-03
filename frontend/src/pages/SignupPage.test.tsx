@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { me, mockFetch, renderApp, unauthorized } from '../test/helpers'
+import { loggedIn, me, mockFetch, renderApp, unauthorized } from '../test/helpers'
 
 async function fill({ nickname = 'たなか', email = 'tanaka@example.com', password = 'password123' }) {
   if (nickname) await userEvent.type(await screen.findByLabelText(/^ニックネーム（必須）/), nickname)
@@ -51,7 +51,7 @@ describe('アカウント登録画面', () => {
         registered = true
         return { status: 201, body: me }
       }
-      return registered ? { status: 200, body: me } : unauthorized
+      return registered ? loggedIn(url) : unauthorized
     })
     renderApp('/signup')
 
