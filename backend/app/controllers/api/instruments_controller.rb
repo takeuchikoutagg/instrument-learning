@@ -11,23 +11,20 @@ module Api
       ).call
 
       render json: {
-        instruments: result.instruments.map { |instrument| card_json(instrument, result.learned_ids) },
+        instruments: result.instruments.map do |instrument|
+          InstrumentPresenter.new(instrument, learned: result.learned_ids.include?(instrument.id)).card
+        end,
         total: result.total,
         next_cursor: result.next_cursor
       }
     end
 
-    private
+    # 器具詳細（設計5-3）。習得状況はログイン中のユーザーの分だけ
+    def show
+      instrument = Instrument.includes(:departments, image_attachment: :blob).find(params[:id])
+      learned = Current.user.instrument_learnings.exists?(instrument_id: instrument.id)
 
-    def card_json(instrument, learned_ids)
-      {
-        id: instrument.id,
-        name: instrument.name,
-        image_url: instrument.image.attached? ? rails_blob_path(instrument.image, only_path: true) : nil,
-        # カードの診療科は表示順に並べる
-        departments: instrument.departments.sort_by { |d| [ d.position, d.id ] }.map { |d| { id: d.id, name: d.name } },
-        learned: learned_ids.include?(instrument.id)
-      }
+      render json: InstrumentPresenter.new(instrument, learned: learned).detail
     end
   end
 end

@@ -33,18 +33,26 @@ function mockApi(list: (url: URL) => Page = () => ({ instruments: [card(1, 'ペ�
 }
 
 const lastParams = (urls: URL[]) => urls[urls.length - 1].searchParams
+const CARD = /（(習得済み|未習得)）$/
 
 describe('器具一覧画面', () => {
   it('器具のカードと件数を表示する', async () => {
     mockApi()
     renderApp('/instruments')
 
-    const pean = await screen.findByRole('article', { name: 'ペアン鉗子（習得済み）' })
+    const pean = await screen.findByRole('link', { name: 'ペアン鉗子（習得済み）' })
     expect(within(pean).getByText('✓ 習得済み')).toBeInTheDocument()
     expect(within(pean).getByText('消化器外科・その他')).toBeInTheDocument()
     expect(within(pean).getByRole('presentation', { hidden: true })).toHaveAttribute('src', expect.stringContaining('data:image/svg+xml'))
-    expect(screen.getByRole('article', { name: 'コッヘル鉗子（未習得）' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'コッヘル鉗子（未習得）' })).toBeInTheDocument()
     expect(screen.getByText('2種類')).toBeInTheDocument()
+  })
+
+  it('カードは器具詳細へのリンク', async () => {
+    mockApi()
+    renderApp('/instruments')
+
+    expect(await screen.findByRole('link', { name: 'コッヘル鉗子（未習得）' })).toHaveAttribute('href', '/instruments/2')
   })
 
   it('習得状況を切り替えると、status 付きで API を呼び、URL も変わる', async () => {
@@ -155,13 +163,13 @@ describe('器具一覧画面', () => {
     )
     renderApp('/instruments')
 
-    expect(await screen.findAllByRole('article')).toHaveLength(30)
+    expect(await screen.findAllByRole('link', { name: CARD })).toHaveLength(30)
     expect(screen.getByText('35種類')).toBeInTheDocument()
 
     const end = screen.getByTestId('list-end')
     act(() => triggerIntersection(end))
 
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(35))
+    await waitFor(() => expect(screen.getAllByRole('link', { name: CARD })).toHaveLength(35))
     expect(lastParams(urls).get('after')).toBe('30')
     expect(observing(screen.getByTestId('list-end'))).toBe(false)
   })

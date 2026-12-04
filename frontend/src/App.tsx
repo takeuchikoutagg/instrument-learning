@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { GuestOnly, RequireAuth } from './components/RouteGuards'
 import { HomePage } from './pages/HomePage'
+import { InstrumentDetailPage } from './pages/InstrumentDetailPage'
 import { InstrumentListPage } from './pages/InstrumentListPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
@@ -19,6 +20,7 @@ export function AppRoutes() {
           <Route path="/" element={<HomePage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/instruments" element={<InstrumentListPage />} />
+          <Route path="/instruments/:id" element={<InstrumentDetailPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

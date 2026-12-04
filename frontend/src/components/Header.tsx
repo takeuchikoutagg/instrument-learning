@@ -5,7 +5,8 @@ import { Avatar } from './Avatar'
 
 type Props = {
   title: string
-  back?: string
+  // 戻る先の URL、または戻るときの処理
+  back?: string | (() => void)
   right?: ReactNode
 }
 
@@ -17,7 +18,7 @@ export function Header({ title, back, right }: Props) {
   return (
     <header className="top-header">
       {back && (
-        <button type="button" className="icon-btn" aria-label="戻る" onClick={() => navigate(back)}>
+        <button type="button" className="icon-btn" aria-label="戻る" onClick={() => (typeof back === 'string' ? navigate(back) : back())}>
           ←
         </button>
       )}

@@ -5,10 +5,7 @@ import { useProgress } from '../api/progress'
 import { Avatar } from '../components/Avatar'
 import { Header } from '../components/Header'
 import { ProgressBar } from '../components/ProgressBar'
-
-function SectionTitle({ children }: { children: string }) {
-  return <h2 className="mx-1 mt-[22px] mb-2 text-sm font-semibold text-muted">{children}</h2>
-}
+import { SectionTitle } from '../components/SectionTitle'
 
 function Status({ failed }: { failed: boolean }) {
   return (
