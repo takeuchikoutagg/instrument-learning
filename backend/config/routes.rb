@@ -8,6 +8,7 @@ Rails.application.routes.draw do
     resource :me, only: :show, controller: "mes"
     resource :progress, only: :show
     resources :departments, only: :index
+    resource :learnings, only: :update, controller: "bulk_learnings"
     resources :instruments, only: %i[index show] do
       resource :learning, only: %i[update destroy]
     end

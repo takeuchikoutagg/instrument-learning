@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router'
 import { vi } from 'vitest'
-import { AppRoutes } from '../App'
+import { routes } from '../App'
 
 type MockResponse = { status: number; body?: unknown }
 type Handler = (url: string, init: RequestInit) => MockResponse
@@ -34,14 +34,26 @@ function CurrentPath() {
   return <div data-testid="path">{location.pathname + location.search}</div>
 }
 
+// アプリ全体の画面を、指定した URL から表示する。今の URL は data-testid="path" で確かめる
 export function renderApp(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <>
+            <Outlet />
+            <CurrentPath />
+          </>
+        ),
+        children: routes,
+      },
+    ],
+    { initialEntries: [path] },
+  )
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-        <CurrentPath />
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   )
 }

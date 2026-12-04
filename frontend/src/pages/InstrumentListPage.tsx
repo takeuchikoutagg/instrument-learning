@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { NETWORK_ERROR_MESSAGE } from '../api/client'
-import { useInstruments } from '../api/instruments'
+import { useInstruments, useSaveLearnings } from '../api/instruments'
 import { useProgress } from '../api/progress'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DepartmentSheet } from '../components/DepartmentSheet'
 import { Header } from '../components/Header'
 import { InstrumentCardView } from '../components/InstrumentCardView'
+import { Toast } from '../components/Toast'
+import { useEditMode } from '../features/editMode'
 import {
   STATUS_OPTIONS,
   filtersToSearch,
@@ -15,6 +18,7 @@ import {
 } from '../features/listFilters'
 
 const SEARCH_DELAY_MS = 200
+const SAVE_FAILED_MESSAGE = '保存できませんでした。時間をおいてお試しください'
 
 // 器具一覧（プロトタイプの renderList）。絞り込み条件は URL に持つ（設計7-1）
 export function InstrumentListPage() {
@@ -23,6 +27,31 @@ export function InstrumentListPage() {
   const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage } = useInstruments(filters)
   const { data: progress } = useProgress()
   const [sheetOpen, setSheetOpen] = useState(false)
+
+  // ---- 編集モード（まとめて編集。要件5-7） ----
+  const edit = useEditMode()
+  const save = useSaveLearnings()
+  const [toast, setToast] = useState<string | null>(null)
+  const clearToast = useCallback(() => setToast(null), [])
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
+
+  const onSave = () => {
+    const count = edit.changes.size
+    save.mutate(
+      [...edit.changes].map(([id, learned]) => ({ instrument_id: id, learned })),
+      {
+        onSuccess: () => {
+          edit.finish()
+          setToast(`${count}件の習得状況を保存しました`)
+        },
+        // 失敗したら、編集モードと変更はそのまま残す（もう一度保存できる）
+        onError: () => setToast(SAVE_FAILED_MESSAGE),
+      },
+    )
+  }
+
+  // 変更がなければ確認せずに戻る。変更があれば「変更を破棄しますか？」
+  const onCancel = () => (edit.changes.size === 0 ? edit.finish() : setConfirmingCancel(true))
 
   // 条件を変えたら URL を書き換える。履歴は増やさない（プロトタイプと同じ）
   const update = useCallback(
@@ -70,13 +99,14 @@ export function InstrumentListPage() {
         title="器具一覧"
         back="/"
         right={
-          // まとめて編集は段階6で使えるようにする
-          <button type="button" className="btn btn-sm btn-secondary" disabled>
-            編集
-          </button>
+          !edit.editing && (
+            <button type="button" className="btn btn-sm btn-secondary" onClick={edit.start}>
+              編集
+            </button>
+          )
         }
       />
-      <main className="page">
+      <main className={`page ${edit.editing ? 'page-with-bar' : ''}`}>
         <div className="toolbar">
           <label className="search">
             <span aria-hidden="true">🔍</span>
@@ -132,6 +162,9 @@ export function InstrumentListPage() {
           </div>
         </div>
 
+        {edit.editing && (
+          <div className="edit-banner">編集モード：カードをタップして習得状況を切り替え、最後に「保存」を押してください</div>
+        )}
         <div className="mx-0.5 mt-1 mb-2 flex items-center justify-between text-[13px] text-muted">
           <span>{data ? `${total}種類` : ''}</span>
           {hasFilters(filters) && (
@@ -163,7 +196,19 @@ export function InstrumentListPage() {
           <>
             <div className="grid grid-cols-2 gap-2.5 min-[480px]:grid-cols-3">
               {instruments.map((instrument) => (
-                <InstrumentCardView key={instrument.id} instrument={instrument} />
+                <InstrumentCardView
+                  key={instrument.id}
+                  instrument={instrument}
+                  edit={
+                    edit.editing
+                      ? {
+                          learned: edit.changes.get(instrument.id) ?? instrument.learned,
+                          changed: edit.changes.has(instrument.id),
+                          onToggle: () => edit.toggle(instrument.id, instrument.learned),
+                        }
+                      : undefined
+                  }
+                />
               ))}
             </div>
             <div ref={sentinel} data-testid="list-end" />
@@ -175,6 +220,41 @@ export function InstrumentListPage() {
           </>
         )}
       </main>
+
+      {edit.editing && (
+        <div className="edit-bar">
+          <div className="flex-1 text-[13px] text-muted">
+            変更 <b className="text-[15px] text-[#b45309]">{edit.changes.size}</b> 件
+          </div>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel} disabled={save.isPending}>
+            キャンセル
+          </button>
+          <button type="button" className="btn btn-sm" onClick={onSave} disabled={edit.changes.size === 0 || save.isPending}>
+            保存
+          </button>
+        </div>
+      )}
+
+      {/* キャンセル、または保存せずに画面を離れるときの確認（要件5-7） */}
+      {(confirmingCancel || edit.blocker.state === 'blocked') && (
+        <ConfirmDialog
+          title="変更を破棄しますか？"
+          message={`保存していない変更が${edit.changes.size}件あります。破棄すると元の状態に戻ります。`}
+          okLabel="破棄する"
+          danger
+          onOk={() => {
+            setConfirmingCancel(false)
+            edit.finish()
+            if (edit.blocker.state === 'blocked') edit.blocker.proceed()
+          }}
+          onCancel={() => {
+            setConfirmingCancel(false)
+            if (edit.blocker.state === 'blocked') edit.blocker.reset()
+          }}
+        />
+      )}
+
+      <Toast message={toast} onDone={clearToast} />
 
       {sheetOpen && (
         <DepartmentSheet
