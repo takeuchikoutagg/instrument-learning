@@ -1,6 +1,7 @@
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ListFilters } from '../features/listFilters'
-import { apiFetch } from './client'
+import { ApiError, apiFetch } from './client'
+import { progressQueryKey } from './progress'
 
 export type DepartmentRef = { id: number; name: string }
 
@@ -37,5 +38,48 @@ export function useInstruments(filters: ListFilters) {
     getNextPageParam: (lastPage) => lastPage.next_cursor,
     // 条件を変えたとき、新しい結果が届くまで前の結果を表示しておく（画面がちらつかないように）
     placeholderData: keepPreviousData,
+  })
+}
+
+export type ImageCredit = {
+  author: string | null
+  license: string | null
+  source_url: string | null
+}
+
+export type InstrumentDetail = InstrumentCard & {
+  image_credit: ImageCredit
+}
+
+export const instrumentQueryKey = (id: number) => ['instrument', id] as const
+
+// 器具詳細。存在しない器具（404）は null
+export function useInstrument(id: number) {
+  return useQuery({
+    queryKey: instrumentQueryKey(id),
+    queryFn: async (): Promise<InstrumentDetail | null> => {
+      try {
+        return await apiFetch<InstrumentDetail>(`/api/instruments/${id}`)
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null
+        throw error
+      }
+    },
+    enabled: Number.isInteger(id) && id > 0,
+  })
+}
+
+// 自分の習得状況を1件切り替える（PUT で習得済み、DELETE で未習得）
+export function useSetLearned() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, learned }: { id: number; learned: boolean }) =>
+      apiFetch<void>(`/api/instruments/${id}/learning`, { method: learned ? 'PUT' : 'DELETE' }),
+    onSuccess: (_data, { id, learned }) => {
+      queryClient.setQueryData<InstrumentDetail | null>(instrumentQueryKey(id), (old) => (old ? { ...old, learned } : old))
+      // ホームの進捗と一覧のバッジを新しくする（設計7-4）
+      void queryClient.invalidateQueries({ queryKey: progressQueryKey })
+      void queryClient.invalidateQueries({ queryKey: ['instruments'] })
+    },
   })
 }

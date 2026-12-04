@@ -12,6 +12,10 @@ class ApplicationController < ActionController::API
   prepend_before_action :set_csrf_cookie
   after_action :set_csrf_cookie
 
+  rescue_from ActiveRecord::RecordNotFound do
+    render json: { errors: { base: [ "見つかりませんでした" ] } }, status: :not_found
+  end
+
   rescue_from ActionController::InvalidAuthenticityToken do
     render json: { errors: { base: [ "不正なリクエストです。画面を読み込み直してください" ] } }, status: :forbidden
   end

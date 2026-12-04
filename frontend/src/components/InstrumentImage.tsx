@@ -26,8 +26,9 @@ type Props = {
   imageUrl: string | null
   departmentId: number | undefined
   className?: string
+  alt?: string
 }
 
-export function InstrumentImage({ imageUrl, departmentId, className }: Props) {
-  return <img className={className} src={imageUrl ?? placeholderImage(departmentId)} alt="" loading="lazy" />
+export function InstrumentImage({ imageUrl, departmentId, className, alt = '' }: Props) {
+  return <img className={className} src={imageUrl ?? placeholderImage(departmentId)} alt={alt} loading="lazy" />
 }
