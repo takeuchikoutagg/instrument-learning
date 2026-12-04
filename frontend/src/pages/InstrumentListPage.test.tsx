@@ -146,13 +146,6 @@ describe('器具一覧画面', () => {
     expect(screen.getByText('0種類')).toBeInTheDocument()
   })
 
-  it('「編集」は準備中のため押せない', async () => {
-    mockApi()
-    renderApp('/instruments')
-
-    expect(await screen.findByRole('button', { name: '編集' })).toBeDisabled()
-  })
-
   it('一番下が見えたら after 付きで続きを読み込み、カードが増える。続きがなければ読み込まない', async () => {
     const page1 = Array.from({ length: 30 }, (_, n) => card(n + 1, `器具${n + 1}`))
     const page2 = Array.from({ length: 5 }, (_, n) => card(n + 31, `器具${n + 31}`))

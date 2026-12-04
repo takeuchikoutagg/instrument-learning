@@ -83,3 +83,19 @@ export function useSetLearned() {
     },
   })
 }
+
+export type LearningChange = { instrument_id: number; learned: boolean }
+
+// 編集モードの保存：習得状況をまとめて変える（PATCH /api/learnings）
+export function useSaveLearnings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (changes: LearningChange[]) => apiFetch<void>('/api/learnings', { method: 'PATCH', body: { changes } }),
+    onSuccess: () => {
+      // ホームの進捗・一覧・詳細を新しくする（設計7-4）
+      void queryClient.invalidateQueries({ queryKey: progressQueryKey })
+      void queryClient.invalidateQueries({ queryKey: ['instruments'] })
+      void queryClient.invalidateQueries({ queryKey: ['instrument'] })
+    },
+  })
+}
