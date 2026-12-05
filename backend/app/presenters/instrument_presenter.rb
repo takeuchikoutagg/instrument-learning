@@ -19,15 +19,15 @@ class InstrumentPresenter
     }
   end
 
-  # 詳細。カードに写真のクレジットを加える（要件8-2）。
-  # みんなの習得状況（everyone）は段階7で追加する
-  def detail
+  # 詳細。カードに、写真のクレジット（要件8-2）とみんなの習得状況（要件6-2）を加える
+  def detail(everyone:)
     card.merge(
       image_credit: {
         author: @instrument.image_author,
         license: @instrument.image_license,
         source_url: @instrument.image_source_url
-      }
+      },
+      everyone: everyone
     )
   end
 

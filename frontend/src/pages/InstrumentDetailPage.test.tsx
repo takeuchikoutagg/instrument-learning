@@ -13,6 +13,12 @@ const metzenbaum = {
   ],
   learned: false,
   image_credit: { author: null, license: null, source_url: null },
+  everyone: {
+    users: 2, learned: 1, rate: 50,
+    learned_users: [{ id: 8, nickname: 'さとう', avatar_url: null, me: false }],
+    unlearned_users: [{ id: 1, nickname: 'たなか', avatar_url: null, me: true }],
+    more_learned: 0, more_unlearned: 0,
+  },
 }
 
 type Handler = (method: string) => { status: number; body?: unknown }
@@ -34,7 +40,7 @@ function mockApi({ detail = metzenbaum as unknown, detailStatus = 200, learning 
 }
 
 describe('器具詳細画面', () => {
-  it('名前・診療科のタグ・仮画像のクレジット・習得の目安・「準備中です」を表示する', async () => {
+  it('名前・診療科のタグ・仮画像のクレジット・習得の目安・みんなの習得状況を表示する', async () => {
     mockApi()
     renderApp('/instruments/4')
 
@@ -45,7 +51,7 @@ describe('器具詳細画面', () => {
     expect(screen.getByRole('link', { name: '泌尿器科' })).toHaveAttribute('href', '/instruments?dept=3')
     expect(screen.getByText('未習得')).toBeInTheDocument()
     expect(screen.getByText('写真を見ただけで名前が言えたら『習得済み』にしましょう')).toBeInTheDocument()
-    expect(screen.getByText('準備中です')).toBeInTheDocument()
+    expect(screen.getByText('2人中1人が習得済み（50％）')).toBeInTheDocument()
   })
 
   it('写真がある器具は、作者・ライセンス・出典のリンクを表示する', async () => {

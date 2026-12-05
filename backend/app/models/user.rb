@@ -9,6 +9,10 @@ class User < ApplicationRecord
   # regular：通常のユーザー、sample：サンプルユーザー、demo：「デモで試す」で作られたユーザー
   enum :kind, { regular: "regular", sample: "sample", demo: "demo" }, prefix: true, validate: true
 
+  # 人数・ユーザー一覧・他のユーザーのホームに出す人（設計6-3）。
+  # 自分以外のデモ用ユーザーは出さない。並びは登録が古い順（ランキングはしない）
+  scope :visible_to, ->(viewer) { where.not(kind: :demo).or(where(id: viewer.id)).order(:created_at, :id) }
+
   normalizes :email, with: ->(email) { email.strip.downcase }
   normalizes :nickname, with: ->(nickname) { nickname.strip }
 

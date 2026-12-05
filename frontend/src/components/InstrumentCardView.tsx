@@ -5,6 +5,8 @@ import { LearnedBadge } from './LearnedBadge'
 
 type Props = {
   instrument: InstrumentCard
+  // 他のユーザーのホームでは、自分の習得状況のバッジを出さない（プロトタイプの renderUserHome）
+  hideBadge?: boolean
   // 編集モードのときだけ渡す。押すと習得状況が切り替わる（要件5-7）
   edit?: {
     learned: boolean // 変更後の状態
@@ -15,14 +17,14 @@ type Props = {
 
 // 器具一覧のカード（プロトタイプの itemCard）。
 // 普段は押すと器具詳細へ移動し、編集モードでは押すたびに習得状況が切り替わる
-export function InstrumentCardView({ instrument, edit }: Props) {
+export function InstrumentCardView({ instrument, edit, hideBadge }: Props) {
   const learned = edit ? edit.learned : instrument.learned
   const status = learned ? '習得済み' : '未習得'
 
   const body = (
     <>
       <InstrumentImage imageUrl={instrument.image_url} departmentId={instrument.departments[0]?.id} />
-      <LearnedBadge learned={learned} className="absolute top-2 left-2" />
+      {!hideBadge && <LearnedBadge learned={learned} className="absolute top-2 left-2" />}
       {edit && (
         <span className={`check ${learned ? 'check-on' : ''}`} aria-hidden="true">
           {learned ? '✓' : ''}
@@ -52,7 +54,11 @@ export function InstrumentCardView({ instrument, edit }: Props) {
   }
 
   return (
-    <Link className="item" to={`/instruments/${instrument.id}`} aria-label={`${instrument.name}（${status}）`}>
+    <Link
+      className="item"
+      to={`/instruments/${instrument.id}`}
+      aria-label={hideBadge ? instrument.name : `${instrument.name}（${status}）`}
+    >
       {body}
     </Link>
   )

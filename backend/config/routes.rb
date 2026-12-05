@@ -9,6 +9,10 @@ Rails.application.routes.draw do
     resource :progress, only: :show
     resources :departments, only: :index
     resource :learnings, only: :update, controller: "bulk_learnings"
+    # 他のユーザーは見るだけ（変える API は作らない）
+    resources :users, only: :show do
+      get :learned_instruments, on: :member
+    end
     resources :instruments, only: %i[index show] do
       resource :learning, only: %i[update destroy]
     end

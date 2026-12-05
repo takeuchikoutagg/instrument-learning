@@ -9,6 +9,7 @@ import { Header } from '../components/Header'
 import { InstrumentCardView } from '../components/InstrumentCardView'
 import { Toast } from '../components/Toast'
 import { useEditMode } from '../features/editMode'
+import { useInfiniteScroll } from '../features/useInfiniteScroll'
 import {
   STATUS_OPTIONS,
   filtersToSearch,
@@ -75,19 +76,7 @@ export function InstrumentListPage() {
   }
 
   // ---- 無限スクロール：一番下の目印が見えてきたら続きを読み込む ----
-  const sentinel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const target = sentinel.current
-    if (!target || !hasNextPage) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) void fetchNextPage()
-      },
-      { rootMargin: '200px' },
-    )
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const sentinel = useInfiniteScroll({ hasNextPage, isFetchingNextPage, fetchNextPage })
 
   const instruments = data?.pages.flatMap((page) => page.instruments) ?? []
   const total = data?.pages[0]?.total ?? 0
