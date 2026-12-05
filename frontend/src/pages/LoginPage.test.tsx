@@ -49,10 +49,44 @@ describe('ログイン画面', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/login')
   })
 
-  it('「デモで試す」は準備中のため押せない', async () => {
-    mockFetch(() => unauthorized)
+  it('「デモで試す」を押すと /api/demo_session に POST し、デモユーザーでホームへ移動する', async () => {
+    const demoMe = { id: 99, nickname: 'デモユーザー', avatar_url: null }
+    let started = false
+    const fetch = mockFetch((url) => {
+      if (url === '/api/demo_session') {
+        started = true
+        return { status: 201, body: demoMe }
+      }
+      if (url === '/api/progress') return { status: 200, body: { overall: { total: 26, learned: 8, rate: 31 }, departments: [] } }
+      return started ? { status: 200, body: demoMe } : unauthorized
+    })
     renderApp('/login')
 
-    expect(await screen.findByRole('button', { name: 'デモで試す' })).toBeDisabled()
+    const button = await screen.findByRole('button', { name: 'デモで試す' })
+    expect(button).toBeEnabled()
+    expect(screen.getByText('登録せずに、サンプルデータで操作を試せます')).toBeInTheDocument()
+    expect(screen.queryByText(/準備中/)).not.toBeInTheDocument()
+
+    await userEvent.click(button)
+
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/))
+    expect(await screen.findByText('31％')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'ホームへ（デモユーザー）' })).toBeInTheDocument()
+    const posted = fetch.mock.calls.find(([url]) => url === '/api/demo_session')
+    expect(posted?.[1]?.method).toBe('POST')
+  })
+
+  it('回数の制限（429）にかかったら、メッセージを表示してログイン画面にとどまる', async () => {
+    mockFetch((url) =>
+      url === '/api/demo_session'
+        ? { status: 429, body: { errors: { base: ['試す回数が多すぎます。しばらくしてからお試しください'] } } }
+        : unauthorized,
+    )
+    renderApp('/login')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'デモで試す' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('試す回数が多すぎます。しばらくしてからお試しください')
+    expect(screen.getByTestId('path')).toHaveTextContent('/login')
   })
 })

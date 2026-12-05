@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { useLogin } from '../api/auth'
+import { useDemoLogin, useLogin } from '../api/auth'
 import { errorMessages } from '../api/client'
 import { FormErrors } from '../components/FormErrors'
 
 // ログイン画面（プロトタイプの renderLogin）
 export function LoginPage() {
   const login = useLogin()
+  const demo = useDemoLogin()
   const [errors, setErrors] = useState<string[]>([])
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -42,7 +43,7 @@ export function LoginPage() {
           <input type="password" name="password" autoComplete="current-password" required />
         </label>
         <FormErrors messages={errors} />
-        <button className="btn" type="submit" disabled={login.isPending}>
+        <button className="btn" type="submit" disabled={login.isPending || demo.isPending}>
           ログイン
         </button>
       </form>
@@ -50,11 +51,19 @@ export function LoginPage() {
       <div className="my-[18px] flex items-center gap-2.5 text-xs text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
         または
       </div>
-      {/* 「デモで試す」は段階9で使えるようにする */}
-      <button type="button" className="btn btn-secondary" disabled>
+      {/* 成功するとデモ用ユーザーでログイン状態になり、ホームへ移動する（GuestOnly） */}
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={demo.isPending || login.isPending}
+        onClick={() => {
+          setErrors([])
+          demo.mutate(undefined, { onError: (error) => setErrors(errorMessages(error)) })
+        }}
+      >
         デモで試す
       </button>
-      <p className="hint text-center">登録せずに、サンプルデータで操作を試せます（準備中）</p>
+      <p className="hint text-center">登録せずに、サンプルデータで操作を試せます</p>
 
       <p className="mt-6 text-center text-sm">
         はじめての方は <Link to="/signup">アカウント登録</Link>

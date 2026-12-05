@@ -38,6 +38,13 @@ module Authentication
       return
     end
 
+    # 作ってから24時間を過ぎたデモ用ユーザーは、その場で削除してログアウト状態にする（設計6-3）
+    if session.user.expired_demo?
+      DemoUserCleaner.new.delete(session.user)
+      cookies.delete(SESSION_COOKIE)
+      return
+    end
+
     session
   end
 
