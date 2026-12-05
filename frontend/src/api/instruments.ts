@@ -47,8 +47,27 @@ export type ImageCredit = {
   source_url: string | null
 }
 
+// みんなの習得状況のユーザー（ニックネームとアイコンだけ。メールアドレスは来ない）
+export type UserSummary = {
+  id: number
+  nickname: string
+  avatar_url: string | null
+  me: boolean
+}
+
+export type Everyone = {
+  users: number
+  learned: number
+  rate: number
+  learned_users: UserSummary[]
+  unlearned_users: UserSummary[]
+  more_learned: number
+  more_unlearned: number
+}
+
 export type InstrumentDetail = InstrumentCard & {
   image_credit: ImageCredit
+  everyone: Everyone
 }
 
 export const instrumentQueryKey = (id: number) => ['instrument', id] as const
@@ -97,5 +116,14 @@ export function useSaveLearnings() {
       void queryClient.invalidateQueries({ queryKey: ['instruments'] })
       void queryClient.invalidateQueries({ queryKey: ['instrument'] })
     },
+  })
+}
+
+// みんなの習得状況の「すべて表示」：ユーザー一覧を全員分取得する
+export function useEveryoneAll(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...instrumentQueryKey(id), 'all_users'],
+    queryFn: async () => (await apiFetch<InstrumentDetail>(`/api/instruments/${id}?all_users=true`)).everyone,
+    enabled,
   })
 }

@@ -25,7 +25,13 @@ RSpec.describe "器具詳細 API", type: :request do
         "id" => pean.id, "name" => "ペアン鉗子", "image_url" => nil,
         "departments" => [ { "id" => ortho.id, "name" => "整形外科" }, { "id" => gastro.id, "name" => "消化器外科" } ],
         "learned" => false,
-        "image_credit" => { "author" => "作者名", "license" => "CC BY 4.0", "source_url" => "https://example.com/pean" }
+        "image_credit" => { "author" => "作者名", "license" => "CC BY 4.0", "source_url" => "https://example.com/pean" },
+        "everyone" => {
+          "users" => 1, "learned" => 0, "rate" => 0,
+          "learned_users" => [],
+          "unlearned_users" => [ { "id" => user.id, "nickname" => user.nickname, "avatar_url" => nil, "me" => true } ],
+          "more_learned" => 0, "more_unlearned" => 0
+        }
       )
     end
 

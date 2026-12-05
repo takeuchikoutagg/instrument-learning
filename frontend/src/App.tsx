@@ -7,6 +7,7 @@ import { InstrumentListPage } from './pages/InstrumentListPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SignupPage } from './pages/SignupPage'
+import { UserHomePage } from './pages/UserHomePage'
 
 // 画面の一覧は設計7-1。
 // 編集モードで「保存せずに画面を離れる」ときの確認（useBlocker）を使うため、
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
           { path: '/profile', element: <ProfilePage /> },
           { path: '/instruments', element: <InstrumentListPage /> },
           { path: '/instruments/:id', element: <InstrumentDetailPage /> },
+          { path: '/users/:id', element: <UserHomePage /> },
         ],
       },
       { path: '*', element: <Navigate to="/" replace /> },

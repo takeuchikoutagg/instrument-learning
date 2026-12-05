@@ -19,12 +19,14 @@ module Api
       }
     end
 
-    # 器具詳細（設計5-3）。習得状況はログイン中のユーザーの分だけ
+    # 器具詳細（設計5-3）。learned はログイン中のユーザーの習得状況。
+    # everyone はみんなの習得状況（ユーザー一覧は各20人まで。?all_users=true で全員）
     def show
       instrument = Instrument.includes(:departments, image_attachment: :blob).find(params[:id])
       learned = Current.user.instrument_learnings.exists?(instrument_id: instrument.id)
+      everyone = EveryoneQuery.new(instrument, Current.user, all_users: params[:all_users] == "true").call
 
-      render json: InstrumentPresenter.new(instrument, learned: learned).detail
+      render json: InstrumentPresenter.new(instrument, learned: learned).detail(everyone: everyone)
     end
   end
 end

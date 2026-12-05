@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { NETWORK_ERROR_MESSAGE } from '../api/client'
 import { useInstrument, useSetLearned, type InstrumentDetail } from '../api/instruments'
+import { EveryoneProgress } from '../components/EveryoneProgress'
 import { Header } from '../components/Header'
 import { InstrumentImage } from '../components/InstrumentImage'
 import { SectionTitle } from '../components/SectionTitle'
@@ -103,11 +104,8 @@ export function InstrumentDetailPage() {
               <div className="guide">写真を見ただけで名前が言えたら『習得済み』にしましょう</div>
             </div>
 
-            {/* みんなの習得状況は段階7で作る */}
             <SectionTitle>みんなの習得状況</SectionTitle>
-            <div className="card">
-              <p className="m-0 text-center text-sm text-muted">準備中です</p>
-            </div>
+            <EveryoneProgress instrumentId={instrument.id} everyone={instrument.everyone} />
           </>
         )}
       </main>
