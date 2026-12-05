@@ -37,6 +37,6 @@ class EveryoneQuery
   # ニックネームとプロフィール画像だけを返す。メールアドレスは返さない
   def list(scope)
     scope = scope.limit(LIST_LIMIT) unless @all_users
-    scope.map { |user| UserPresenter.new(user, viewer: @viewer).summary }
+    scope.includes(avatar_attachment: :blob).map { |user| UserPresenter.new(user, viewer: @viewer).summary }
   end
 end

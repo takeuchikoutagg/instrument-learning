@@ -57,3 +57,17 @@ export function useLogout() {
     },
   })
 }
+
+// プロフィールの変更（PATCH /api/me）。nickname・avatar・remove_avatar を FormData で送る
+export function useUpdateProfile() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (form: FormData) => apiFetch<Me>('/api/me', { method: 'PATCH', body: form }),
+    onSuccess: (me) => {
+      queryClient.setQueryData(meQueryKey, me)
+      // みんなの習得状況・他のユーザーのホームに出ているアイコンとニックネームも新しくする
+      void queryClient.invalidateQueries({ queryKey: ['instrument'] })
+      void queryClient.invalidateQueries({ queryKey: ['user'] })
+    },
+  })
+}
