@@ -6,6 +6,9 @@ class User < ApplicationRecord
   has_many :sessions, dependent: :delete_all
   has_many :instrument_learnings, dependent: :delete_all
 
+  # プロフィール画像（任意）。AvatarProcessor で 256×256 の WebP に作り直したものだけを保存する
+  has_one_attached :avatar
+
   # regular：通常のユーザー、sample：サンプルユーザー、demo：「デモで試す」で作られたユーザー
   enum :kind, { regular: "regular", sample: "sample", demo: "demo" }, prefix: true, validate: true
 

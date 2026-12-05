@@ -5,7 +5,7 @@ Rails.application.routes.draw do
   namespace :api, defaults: { format: :json } do
     resource :registration, only: :create
     resource :session, only: %i[create destroy]
-    resource :me, only: :show, controller: "mes"
+    resource :me, only: %i[show update], controller: "mes"
     resource :progress, only: :show
     resources :departments, only: :index
     resource :learnings, only: :update, controller: "bulk_learnings"

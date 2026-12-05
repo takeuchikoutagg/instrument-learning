@@ -29,7 +29,9 @@ export function readCsrfToken(): string | undefined {
 
 async function send(path: string, { method = 'GET', body }: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // ファイルを送るとき（FormData）は、ブラウザが multipart/form-data の Content-Type を付ける
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (method !== 'GET') {
     const token = readCsrfToken()
     if (token) headers['X-CSRF-Token'] = token
@@ -40,7 +42,7 @@ async function send(path: string, { method = 'GET', body }: RequestOptions): Pro
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, { base: [NETWORK_ERROR_MESSAGE] })
