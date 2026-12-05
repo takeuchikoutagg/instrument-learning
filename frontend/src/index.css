@@ -129,9 +129,6 @@
   .seg input:focus-visible + span {
     @apply outline-2 outline-brand;
   }
-  .filter-row {
-    @apply mt-2 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none];
-  }
   .chip {
     @apply flex-none rounded-full border border-line bg-white px-3 py-[5px] text-[13px] whitespace-nowrap;
   }

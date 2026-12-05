@@ -84,17 +84,7 @@ export function InstrumentListPage() {
 
   return (
     <>
-      <Header
-        title="器具一覧"
-        back="/"
-        right={
-          !edit.editing && (
-            <button type="button" className="btn btn-sm btn-secondary" onClick={edit.start}>
-              編集
-            </button>
-          )
-        }
-      />
+      <Header title="器具一覧" back="/" />
       <main className={`page ${edit.editing ? 'page-with-bar' : ''}`}>
         <div className="toolbar">
           <label className="search">
@@ -129,7 +119,9 @@ export function InstrumentListPage() {
             ))}
           </div>
 
-          <div className="filter-row">
+          {/* 絞り込みの行。チップが入りきらないときは次の行に折り返す（隠れないように）。
+              「条件をクリア」は並びの最後で、右端に寄せる */}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               className={`chip ${filters.departmentIds.length ? 'chip-on' : ''}`}
@@ -148,25 +140,31 @@ export function InstrumentListPage() {
                 {departmentName(id)} ×
               </button>
             ))}
+            {hasFilters(filters) && (
+              <button
+                type="button"
+                className="chip ml-auto"
+                onClick={() => {
+                  window.clearTimeout(timer.current)
+                  setText('')
+                  update({ q: '', status: 'all', departmentIds: [] })
+                }}
+              >
+                条件をクリア
+              </button>
+            )}
           </div>
         </div>
 
         {edit.editing && (
           <div className="edit-banner">編集モード：カードをタップして習得状況を切り替え、最後に「保存」を押してください</div>
         )}
-        <div className="mx-0.5 mt-1 mb-2 flex items-center justify-between text-[13px] text-muted">
+        {/* 件数の行。右端に「編集」（まとめて編集。要件5-7）。編集中は画面下のバーで操作するので出さない */}
+        <div className="mx-0.5 mt-1 mb-2 flex min-h-[34px] items-center justify-between text-[13px] text-muted">
           <span>{data ? `${total}種類` : ''}</span>
-          {hasFilters(filters) && (
-            <button
-              type="button"
-              className="chip"
-              onClick={() => {
-                window.clearTimeout(timer.current)
-                setText('')
-                update({ q: '', status: 'all', departmentIds: [] })
-              }}
-            >
-              条件をクリア
+          {!edit.editing && (
+            <button type="button" className="btn btn-sm btn-secondary" onClick={edit.start}>
+              編集
             </button>
           )}
         </div>
