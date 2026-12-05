@@ -167,3 +167,19 @@ describe('器具一覧画面', () => {
     expect(observing(screen.getByTestId('list-end'))).toBe(false)
   })
 })
+
+describe('器具一覧の配置（2026-12-06 変更）', () => {
+  it('「編集」はヘッダーではなく件数の行にあり、「条件をクリア」は絞り込みの行にある', async () => {
+    mockApi()
+    renderApp('/instruments?dept=2')
+
+    const count = await screen.findByText('2種類')
+    const edit = screen.getByRole('button', { name: '編集' })
+    expect(screen.getByRole('banner')).not.toContainElement(edit)
+    expect(count.parentElement).toContainElement(edit)
+
+    const clear = screen.getByRole('button', { name: '条件をクリア' })
+    expect(clear.parentElement).toContainElement(screen.getByRole('button', { name: /^診療科/ }))
+    expect(count.parentElement).not.toContainElement(clear)
+  })
+})
