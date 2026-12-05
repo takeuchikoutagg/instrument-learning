@@ -38,6 +38,15 @@ export function useLogin() {
   })
 }
 
+// 「デモで試す」：登録せずに、デモ用ユーザーでログインする（要件3-4）
+export function useDemoLogin() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<Me>('/api/demo_session', { method: 'POST' }),
+    onSuccess: (me) => queryClient.setQueryData(meQueryKey, me),
+  })
+}
+
 export function useRegister() {
   const queryClient = useQueryClient()
   return useMutation({
