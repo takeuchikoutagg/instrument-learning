@@ -67,8 +67,9 @@ jobs:
       - name: bundler-audit（Gem の弱点の確認）
         run: bin/bundler-audit check --update
 
+      # db:prepare は新しく DB を作るとサンプルデータ（db:seed）まで入れるので使わない
       - name: テスト用の DB を作る
-        run: bin/rails db:prepare
+        run: bin/rails db:create db:schema:load
 
       - name: RSpec（テスト）
         run: bundle exec rspec
