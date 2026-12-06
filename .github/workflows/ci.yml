@@ -1,0 +1,114 @@
+# 自動テスト（設計書11章）。main へのプルリクエストと、main への push のたびに動く。
+# backend と frontend の2つのジョブが同時に動き、どちらも成功（✅）しないと main にマージできない。
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# 同じブランチに続けて push したら、前の実行を止めて新しいほうだけ動かす
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# CI に与える権限は「リポジトリを読むだけ」
+permissions:
+  contents: read
+
+jobs:
+  # ジョブの名前（backend・frontend）は、main の「必須のチェック」に登録している。変えるときは設定も直すこと
+  # backend：RuboCop・Brakeman・bundler-audit・RSpec
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      RAILS_ENV: test
+      DATABASE_HOST: localhost
+      DATABASE_USERNAME: postgres
+      DATABASE_PASSWORD: postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # プロフィール画像のテストで使う画像処理のライブラリ
+      - name: libvips を入れる
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libvips
+
+      # Ruby の版は backend/.ruby-version に合わせる。Gem はキャッシュして2回目から速くする
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+
+      - name: RuboCop（書き方の確認）
+        run: bin/rubocop
+
+      - name: Brakeman（セキュリティの確認）
+        run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+
+      - name: bundler-audit（Gem の弱点の確認）
+        run: bin/bundler-audit check --update
+
+      # db:prepare は新しく DB を作るとサンプルデータ（db:seed）まで入れるので使わない
+      - name: テスト用の DB を作る
+        run: bin/rails db:create db:schema:load
+
+      - name: RSpec（テスト）
+        run: bundle exec rspec
+
+  # frontend：ESLint・型チェック・Vitest・ビルド・npm audit
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ライブラリはキャッシュして2回目から速くする
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: ライブラリを入れる（package-lock.json どおり）
+        run: npm ci
+
+      - name: ESLint（書き方の確認）
+        run: npm run lint
+
+      - name: 型チェック
+        run: npm run typecheck
+
+      - name: Vitest（テスト）
+        run: npm test
+
+      - name: ビルド
+        run: npm run build
+
+      # 公開する画面に入るライブラリだけを対象にし、重大なもの（high 以上）で止める（設計書14章）
+      - name: npm audit（ライブラリの弱点の確認）
+        run: npm audit --omit=dev --audit-level=high

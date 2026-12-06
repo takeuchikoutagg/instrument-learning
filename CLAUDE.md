@@ -15,7 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - データベース：PostgreSQL
 - 画面とAPIは同じドメインから配信する（ログイン状態を安定させるため）
 - 開発環境：Docker（docker compose）
-- テスト：サーバー側 RSpec ／ 画面側 Vitest＋Testing Library ／ GitHub Actions で自動実行
+- テスト：サーバー側 RSpec ／ 画面側 Vitest＋Testing Library ／ GitHub Actions（`.github/workflows/ci.yml`）で自動実行。backend・frontend の両方が ✅ でないと main にマージできない
 
 ## コマンド
 
@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 docker compose up                                               # 起動（DB＋Rails＋画面）。画面は http://localhost:5173 で開く
 docker compose run --rm backend bin/rails db:prepare            # DBの作成・マイグレーション（開発用）
-docker compose run --rm -e RAILS_ENV=test backend bin/rails db:prepare  # DBの作成（テスト用）
+docker compose run --rm -e RAILS_ENV=test backend bin/rails db:prepare  # DBの作成（テスト用。サンプルデータは入らない）
 docker compose run --rm backend bin/rails instruments:import    # 器具・診療科をCSV（backend/db/seeds/）から取り込む。何度実行してもよい
 docker compose run --rm backend bin/rails db:seed               # サンプルユーザー9人と習得状況を入れる（取り込みのあとに実行。何度実行してもよい）
 docker compose run --rm backend bin/rails demo_users:cleanup    # 作ってから24時間を過ぎたデモ用ユーザーを削除する
@@ -33,6 +33,7 @@ docker compose run --rm backend bundle exec rspec spec/models/user_spec.rb      
 docker compose run --rm backend bundle exec rspec spec/models/user_spec.rb:10   # 指定した行のテストだけ実行
 docker compose run --rm backend bin/rubocop                     # コードの書き方の確認
 docker compose run --rm backend bin/brakeman                    # セキュリティの確認
+docker compose run --rm backend bin/ci                          # RuboCop・bundler-audit・Brakeman・RSpec をまとめて実行（CI と同じ確認）
 ```
 
 Gem を追加したら `docker compose run --rm backend bundle install` を実行する。

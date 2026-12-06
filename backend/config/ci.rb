@@ -8,6 +8,9 @@ CI.run do
   step "Security: Gem audit", "bin/bundler-audit"
   step "Security: Brakeman code analysis", "bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error"
 
+  # GitHub Actions（.github/workflows/ci.yml）と同じく、テストも実行する
+  step "Tests: RSpec", "bundle exec rspec"
+
 
   # Optional: set a green GitHub commit status to unblock PR merge.
   # Requires the `gh` CLI and `gh extension install basecamp/gh-signoff`.
