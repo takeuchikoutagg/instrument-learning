@@ -15,7 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - データベース：PostgreSQL
 - 画面とAPIは同じドメインから配信する（ログイン状態を安定させるため）
 - 開発環境：Docker（docker compose）
-- テスト：サーバー側 RSpec ／ 画面側 Vitest＋Testing Library ／ GitHub Actions で自動実行
+- テスト：サーバー側 RSpec ／ 画面側 Vitest＋Testing Library ／ GitHub Actions（`.github/workflows/ci.yml`）で自動実行。backend・frontend の両方が ✅ でないと main にマージできない
 
 ## コマンド
 
@@ -33,6 +33,7 @@ docker compose run --rm backend bundle exec rspec spec/models/user_spec.rb      
 docker compose run --rm backend bundle exec rspec spec/models/user_spec.rb:10   # 指定した行のテストだけ実行
 docker compose run --rm backend bin/rubocop                     # コードの書き方の確認
 docker compose run --rm backend bin/brakeman                    # セキュリティの確認
+docker compose run --rm backend bin/ci                          # RuboCop・bundler-audit・Brakeman・RSpec をまとめて実行（CI と同じ確認）
 ```
 
 Gem を追加したら `docker compose run --rm backend bundle install` を実行する。

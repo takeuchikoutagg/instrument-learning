@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 2.0 |
+| 版 | 2.1 |
 | 最終更新日 | 2026-12-07 |
 | 状態 | 承認済み（2026-11-29） |
 | 元にした文書 | [要件定義書](requirements.md)（版1.9）、[プロトタイプ](../prototype/index.html) |
@@ -502,10 +502,17 @@ docker compose run --rm backend bin/rails instruments:import
 | 取り込み | RSpec | 再実行しても習得状況が残る、新しい器具は未習得になる |
 | 画面 | Vitest、Testing Library | 絞り込みの条件と URL の対応、編集モード（変更件数、破棄の確認）、検索の変換中の扱い |
 
-GitHub Actions で、プルリクエストのたびに次を自動で実行する。
+GitHub Actions（`.github/workflows/ci.yml`）で、`main` へのプルリクエストと `main` への push のたびに、次の2つのジョブを同時に自動で実行する。
 
-- サーバー：RuboCop、Brakeman、bundler-audit、RSpec
-- 画面：ESLint、型チェック、Vitest、ビルド
+| ジョブ | 準備 | 実行すること |
+|---|---|---|
+| backend | Ruby（`backend/.ruby-version`）、PostgreSQL 17（サービス）、libvips | RuboCop → Brakeman（警告があれば失敗）→ bundler-audit（`--update`）→ テスト用 DB の作成 → RSpec |
+| frontend | Node 22、`npm ci` | ESLint → 型チェック → Vitest → ビルド → npm audit |
+
+- npm audit は、公開する画面に入るライブラリだけを対象にし、重大なもの（high 以上）で失敗にする（`npm audit --omit=dev --audit-level=high`）。開発中だけ使う道具の弱点では止めない。
+- **2つのジョブが成功（✅）しないと `main` にマージできない**（GitHub のブランチの設定で「必須のチェック」にする）。
+- 同じブランチに続けて push したら、前の実行を止める。CI に与える権限はリポジトリを読むだけ。
+- 手元でも、バックエンドは `bin/ci`（`backend/config/ci.rb`）で、RuboCop・bundler-audit・Brakeman・RSpec をまとめて実行できる。
 
 ## 12. 開発環境
 
@@ -548,6 +555,9 @@ GitHub Actions で、プルリクエストのたびに次を自動で実行す�
 | 23 | 器具一覧のボタンの配置（2026-12-06） | 「編集」をヘッダーの右上から件数の行の右端へ移す（ヘッダー右上はどの画面も自分のアイコンだけになる）。「条件をクリア」は絞り込みの行（診療科のチップの並び）の最後に置き、右端に寄せる。チップが入りきらないときは横にスクロールせず、次の行に折り返す（チップやボタンが隠れたり重なったりしないように）。プロトタイプのファイルは直さない | 7-3 |
 | 24 | デモ用ユーザーの削除方法（2026-12-06） | ワーカーを増やさず、「デモで試す」を押したとき・本人が24時間後に使ったとき・コマンドの3つで削除する | 6-3 |
 | 25 | 「デモで試す」の回数の制限（2026-12-06） | 同じ IP アドレスから3分間に10回まで | 6-3 |
+| 26 | CI とマージの条件（2026-12-06） | GitHub Actions の backend・frontend の両方が成功しないと main にマージできない | 11 |
+| 27 | npm audit の対象（2026-12-06） | 公開する画面に入るライブラリだけ、high 以上で失敗にする | 11 |
+| 28 | image_processing の版（2026-12-06） | CI の bundler-audit で 1.14.0 に重大な弱点（GHSA-jm85-wxjw-3vv5、GHSA-v99p-m5vm-fqqc）が見つかったため、2.3.0 に上げた。2 系は画像処理の本体を自分で指定するため、`ruby-vips` を Gemfile に追加した | 2、8-2 |
 
 ### 未決定のまま残すもの（要件定義書13-2と同じ）
 
@@ -576,4 +586,4 @@ GitHub Actions で、プルリクエストのたびに次を自動で実行す�
 | 7 | みんなの習得状況 | サンプルユーザー（`db:seed`。段階9から前倒し）、詳細のユーザー一覧、`/api/users/:id`、`/api/users/:id/learned_instruments` | 詳細のユーザー一覧、他のユーザーのホーム画面 |
 | 8 | プロフィール | `PATCH /api/me`（画像の処理） | プロフィール編集画面 |
 | 9 | デモ | `/api/demo_session`、24時間後の削除、`demo_users:cleanup`（サンプルユーザーは段階7で作成済み） | 「デモで試す」ボタン |
-| 10 | 自動テスト（CI） | RuboCop・Brakeman・bundler-audit・RSpec | ESLint・型チェック・Vitest・ビルド |
+| 10 | 自動テスト（CI） | RuboCop・Brakeman・bundler-audit・RSpec | ESLint・型チェック・Vitest・ビルド・npm audit |
