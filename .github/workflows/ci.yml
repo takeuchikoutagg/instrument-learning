@@ -18,8 +18,10 @@ permissions:
   contents: read
 
 jobs:
+  # ジョブの名前（backend・frontend）は、main の「必須のチェック」に登録している。変えるときは設定も直すこと
+  # backend：RuboCop・Brakeman・bundler-audit・RSpec
   backend:
-    name: backend（RuboCop・Brakeman・bundler-audit・RSpec）
+    name: backend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -74,8 +76,9 @@ jobs:
       - name: RSpec（テスト）
         run: bundle exec rspec
 
+  # frontend：ESLint・型チェック・Vitest・ビルド・npm audit
   frontend:
-    name: frontend（ESLint・型チェック・Vitest・ビルド・npm audit）
+    name: frontend
     runs-on: ubuntu-latest
     defaults:
       run:
