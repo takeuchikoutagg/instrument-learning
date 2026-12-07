@@ -1,5 +1,5 @@
 # 自動テスト（設計書11章）。main へのプルリクエストと、main への push のたびに動く。
-# backend と frontend の2つのジョブが同時に動き、どちらも成功（✅）しないと main にマージできない。
+# backend・frontend・docker の3つのジョブが同時に動く。backend と frontend は、成功（✅）しないと main にマージできない。
 name: CI
 
 on:
@@ -112,3 +112,72 @@ jobs:
       # 公開する画面に入るライブラリだけを対象にし、重大なもの（high 以上）で止める（設計書14章）
       - name: npm audit（ライブラリの弱点の確認）
         run: npm audit --omit=dev --audit-level=high
+
+  # docker：本番用の箱（ルートの Dockerfile）を作り、実際に起動して応答を確かめる
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # 作る途中の状態を GitHub に保存して、2回目から速くする
+      - name: 本番用の箱を作る
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: instrument-learning:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # http で試すため LOCAL_HTTP=1（本番の AWS では渡さない）。画像の保存先は箱の中にする
+      - name: 箱を起動する（DB の準備・器具の取り込み・サンプルユーザーの作成も行われる）
+        run: |
+          docker run -d --name app --network host \
+            -e SECRET_KEY_BASE="$(openssl rand -hex 64)" \
+            -e DATABASE_URL=postgres://postgres:postgres@localhost:5432/instrument_learning_production \
+            -e ACTIVE_STORAGE_SERVICE=local -e APP_HOSTS=localhost -e LOCAL_HTTP=1 \
+            instrument-learning:ci
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:3000/up > /dev/null; then echo "起動しました"; exit 0; fi
+            sleep 2
+          done
+          echo "起動しませんでした"; docker logs app; exit 1
+
+      - name: 応答を確かめる
+        run: |
+          check() {
+            local path=$1 want_status=$2 want_type=$3
+            local got
+            got=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://localhost:3000$path")
+            echo "$path → $got"
+            [[ "$got" == "$want_status $want_type"* ]] || { echo "期待：$want_status $want_type"; exit 1; }
+          }
+          check /up 200 text/html
+          check / 200 text/html
+          check /instruments/3 200 text/html
+          check /api/me 401 application/json
+          check /api/unknown 404 application/json
+          # 起動時の準備で、器具とサンプルユーザーが入っているか
+          docker exec app bin/rails runner 'abort "器具かサンプルユーザーが入っていません" unless Instrument.count == 26 && User.kind_sample.count == 9; puts "器具 #{Instrument.count} 種類・サンプルユーザー #{User.kind_sample.count} 人"'
+
+      - name: 失敗したときは箱のログを表示する
+        if: failure()
+        run: docker logs app || true

@@ -1,0 +1,24 @@
+#!/bin/bash
+# 本番用の箱（Dockerfile）が起動したときに最初に動く。
+# サーバーを起動するときだけ、先に準備をしてから立ち上げる。
+# 準備はどれも「何度実行しても同じ結果になる」ので、起動のたびに実行してよい。
+set -e
+
+if [ "$1" == "./bin/rails" ] && [ "$2" == "server" ]; then
+  # 前に強制終了したときの「サーバーが動いている」という印が残っていたら消す（残っていると起動できない）
+  rm -f tmp/pids/server.pid
+
+  echo "[準備 1/3] DB の準備（テーブルの作成・変更の反映）"
+  ./bin/rails db:prepare
+
+  echo "[準備 2/3] 器具・診療科の取り込み（db/seeds の CSV）"
+  ./bin/rails instruments:import
+
+  echo "[準備 3/3] サンプルユーザーの作成"
+  ./bin/rails db:seed
+
+  echo "[準備完了] サーバーを起動します"
+fi
+
+# 渡されたコマンド（サーバーの起動など）を実行する
+exec "$@"

@@ -33,6 +33,8 @@ gem "bootsnap", require: false
 gem "image_processing", "~> 2.0", ">= 2.0.3"
 # image_processing 2 系は画像処理の本体を自分で指定する（プロフィール画像の作り直しに libvips を使う）
 gem "ruby-vips", "~> 2.2"
+# 本番（AWS）で、画像を S3 に保存する
+gem "aws-sdk-s3", require: false
 
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
 # gem "rack-cors"

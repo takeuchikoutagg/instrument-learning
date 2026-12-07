@@ -14,6 +14,11 @@ RSpec.describe "プロフィールの変更 API", type: :request do
     blob.open { |file| Vips::Image.new_from_file(file.path) }.then { |img| [ img.width, img.height, blob.content_type ] }
   end
 
+  # 作り直した画像の色の平均（赤・緑・青）
+  def avatar_color(u = user)
+    u.reload.avatar.blob.open { |file| Vips::Image.new_from_file(file.path).bandsplit.first(3).map { |band| band.avg.round } }
+  end
+
   it "ログインしていなければ 401" do
     update_me(nickname: "すずき")
     expect(response).to have_http_status(:unauthorized)
@@ -50,6 +55,12 @@ RSpec.describe "プロフィールの変更 API", type: :request do
         expect(response).to have_http_status(:ok)
         expect(json["avatar_url"]).to start_with("/rails/active_storage/")
         expect(avatar_image).to eq [ 256, 256, "image/webp" ]
+      end
+
+      it "作り直しても色は変わらない（元の画像は一色の青緑：赤15・緑118・青110）" do
+        update_me(avatar: upload("avatar_wide.png", "image/png"))
+
+        avatar_color.zip([ 15, 118, 110 ]).each { |got, want| expect(got).to be_within(3).of(want) }
       end
 
       it "縦長の JPEG と WebP も受け付ける" do

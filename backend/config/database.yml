@@ -76,32 +76,6 @@ test:
 # URL environment variable explicitly:
 #
 #   production:
-#     url: <%= ENV["MY_APP_DATABASE_URL"] %>
-#
-# Connection URLs for non-primary databases can also be configured using
-# environment variables. The variable name is formed by concatenating the
-# connection name with `_DATABASE_URL`. For example:
-#
-#   CACHE_DATABASE_URL="postgres://cacheuser:cachepass@localhost/cachedatabase"
-#
-# Read https://guides.rubyonrails.org/configuring.html#configuring-a-database
-# for a full overview on how database connection configuration can be specified.
-#
-production:
-  primary: &primary_production
-    <<: *default
-    database: instrument_learning_production
-    username: backend
-    password: <%= ENV["BACKEND_DATABASE_PASSWORD"] %>
-  cache:
-    <<: *primary_production
-    database: instrument_learning_production_cache
-    migrations_paths: db/cache_migrate
-  queue:
-    <<: *primary_production
-    database: instrument_learning_production_queue
-    migrations_paths: db/queue_migrate
-  cable:
-    <<: *primary_production
-    database: instrument_learning_production_cable
-    migrations_paths: db/cable_migrate
+  <<: *default
+  # 本番の接続先は環境変数 DATABASE_URL で渡す（AWS では RDS。パスワードなどの秘密の値はファイルに書かない）
+  url: <%= ENV["DATABASE_URL"] %>
