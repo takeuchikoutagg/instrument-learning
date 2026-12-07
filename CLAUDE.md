@@ -26,7 +26,7 @@ docker compose up                                               # 起動（DB＋
 docker compose run --rm backend bin/rails db:prepare            # DBの作成・マイグレーション（開発用）
 docker compose run --rm -e RAILS_ENV=test backend bin/rails db:prepare  # DBの作成（テスト用。サンプルデータは入らない）
 docker compose run --rm backend bin/rails instruments:import    # 器具・診療科をCSV（backend/db/seeds/）から取り込む。何度実行してもよい
-docker compose run --rm backend bin/rails db:seed               # サンプルユーザー9人と習得状況を入れる（取り込みのあとに実行。何度実行してもよい）
+docker compose run --rm backend bin/rails db:seed               # 器具の取り込み＋サンプルユーザー9人と習得状況を入れる（何度実行してもよい）
 docker compose run --rm backend bin/rails demo_users:cleanup    # 作ってから24時間を過ぎたデモ用ユーザーを削除する
 docker compose run --rm backend bundle exec rspec               # サーバー側のテストをすべて実行
 docker compose run --rm backend bundle exec rspec spec/models/user_spec.rb      # 1ファイルだけ実行

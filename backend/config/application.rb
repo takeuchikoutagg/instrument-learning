@@ -49,6 +49,7 @@ module Backend
     config.middleware.use ActionDispatch::Session::CookieStore,
                           key: "_instrument_learning_session",
                           same_site: :lax,
-                          secure: Rails.env.production?
+                          # 本番は HTTPS 専用。手元で本番用の箱を http://localhost で試すとき（LOCAL_HTTP=1）だけ外す
+                          secure: Rails.env.production? && ENV["LOCAL_HTTP"] != "1"
   end
 end

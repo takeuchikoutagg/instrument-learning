@@ -508,9 +508,10 @@ GitHub Actions（`.github/workflows/ci.yml`）で、`main` へのプルリクエ
 |---|---|---|
 | backend | Ruby（`backend/.ruby-version`）、PostgreSQL 17（サービス）、libvips | RuboCop → Brakeman（警告があれば失敗）→ bundler-audit（`--update`）→ テスト用 DB の作成 → RSpec |
 | frontend | Node 22、`npm ci` | ESLint → 型チェック → Vitest → ビルド → npm audit |
+| docker | Docker（作る途中の状態は GitHub に保存して2回目から速くする）、PostgreSQL 17（サービス） | 本番用の箱（ルートの `Dockerfile`）を作る → 起動する（DB の準備・器具の取り込み・サンプルユーザーの作成）→ `/up`・画面の URL・`/api/me`・`/api/unknown` の応答と、器具26種類・サンプルユーザー9人を確かめる |
 
 - npm audit は、公開する画面に入るライブラリだけを対象にし、重大なもの（high 以上）で失敗にする（`npm audit --omit=dev --audit-level=high`）。開発中だけ使う道具の弱点では止めない。
-- **2つのジョブが成功（✅）しないと `main` にマージできない**（GitHub のブランチの設定で「必須のチェック」にする）。
+- **backend・frontend が成功（✅）しないと `main` にマージできない**（GitHub のブランチの設定で「必須のチェック」にする）。docker は、AWS での公開の準備（2026-12-07）で追加した。
 - 同じブランチに続けて push したら、前の実行を止める。CI に与える権限はリポジトリを読むだけ。
 - 手元でも、バックエンドは `bin/ci`（`backend/config/ci.rb`）で、RuboCop・bundler-audit・Brakeman・RSpec をまとめて実行できる。
 

@@ -25,3 +25,10 @@ local:
 #   service: Mirror
 #   primary: local
 #   mirrors: [ amazon, google, microsoft ]
+
+# 本番（AWS）の画像の保存先。
+# 鍵はファイルに書かず、ECS の箱に付けた権限（IAM ロール）で S3 に読み書きする
+amazon:
+  service: S3
+  region: <%= ENV.fetch("AWS_REGION", "ap-northeast-1") %>
+  bucket: <%= ENV["AWS_S3_BUCKET"] %>

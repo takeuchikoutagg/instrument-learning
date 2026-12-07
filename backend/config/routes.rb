@@ -17,5 +17,14 @@ Rails.application.routes.draw do
     resources :instruments, only: %i[index show] do
       resource :learning, only: %i[update destroy]
     end
+
+    # 上のどれにも当てはまらない /api の URL は、JSON の 404
+    match "*path", to: "not_found#show", via: :all
   end
+
+  # 画面（React）の URL（/、/instruments/3 など）は、画面の index.html を返す（本番用）。
+  # /rails（画像など）と、ファイル名の付いた URL（/assets/x.js など）は対象にしない
+  root "frontend#index"
+  get "*path", to: "frontend#index", format: false,
+               constraints: ->(request) { !request.path.start_with?("/rails/") && !request.path.match?(/\.[a-z0-9]+\z/i) }
 end

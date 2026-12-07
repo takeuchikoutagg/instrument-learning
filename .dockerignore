@@ -1,0 +1,23 @@
+# 本番用の箱に入れないもの（秘密の情報・手元だけのファイル・ビルドで作り直すもの）
+.git
+.github
+**/.DS_Store
+**/.env*
+docs
+prototype
+docker-compose.yml
+
+# 秘密の鍵は絶対に入れない（本番では環境変数 SECRET_KEY_BASE を使う）
+backend/config/master.key
+backend/config/*.key
+
+# 手元のデータ・ログ・一時ファイル
+backend/log/*
+backend/tmp/*
+backend/storage/*
+backend/spec
+backend/Dockerfile.dev
+
+# 画面は箱の中でビルドし直す
+frontend/node_modules
+frontend/dist
