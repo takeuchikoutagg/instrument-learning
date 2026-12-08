@@ -55,7 +55,7 @@ module Authentication
   def start_new_session_for(user)
     # ログインの前後でセッションを作り直し、CSRF トークンも新しくする
     reset_session
-    user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
+    user.sessions.create!(user_agent: request.user_agent, ip_address: ClientIp.of(request)).tap do |session|
       Current.session = session
       cookies.signed[SESSION_COOKIE] = {
         value: session.id,

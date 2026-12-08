@@ -11,9 +11,11 @@ data "aws_cloudfront_cache_policy" "disabled" {
 }
 
 # AWS が用意している設定：ブラウザから届いた情報（Cookie・ホスト名・URL の ? 以降など）を全部 ALB に渡す。
-# Rails が「正しい住所（APP_HOSTS）から来た」「ログイン中」と判断できるようにするため
+# Rails が「正しい住所（APP_HOSTS）から来た」「ログイン中」と判断できるようにするため。
+# あわせて CloudFront が書く情報も渡す。そのうち本当の通信元（CloudFront-Viewer-Address）を、
+# Rails が回数制限とログイン記録に使う（backend/app/services/client_ip.rb）
 data "aws_cloudfront_origin_request_policy" "all_viewer" {
-  name = "Managed-AllViewer"
+  name = "Managed-AllViewerAndCloudFrontHeaders-2022-06"
 }
 
 locals {
