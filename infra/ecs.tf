@@ -60,6 +60,8 @@ resource "aws_ecs_task_definition" "app" {
       { name = "AWS_S3_BUCKET", value = aws_s3_bucket.uploads.bucket },
       { name = "AWS_REGION", value = var.aws_region },
       { name = "RAILS_LOG_LEVEL", value = "info" },
+      # CloudFront の後ろで動いている印。本当の通信元を CloudFront-Viewer-Address から読む（backend/app/services/client_ip.rb）
+      { name = "TRUST_CLOUDFRONT_VIEWER_ADDRESS", value = "1" },
     ]
 
     # 秘密の値。起動するときに SSM（secrets.tf）から取り出して渡す。指示書には中身は書かれない

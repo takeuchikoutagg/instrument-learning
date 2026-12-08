@@ -2,8 +2,8 @@ module Api
   class SessionsController < ApplicationController
     allow_unauthenticated_access only: :create
 
-    # 同じ IP アドレスから3分間に10回まで（設計6-1）
-    rate_limit to: 10, within: 3.minutes, only: :create, with: -> {
+    # 同じ IP アドレスから3分間に10回まで（設計6-1）。住所は ClientIp で決める（AWS では CloudFront の住所にならないように）
+    rate_limit to: 10, within: 3.minutes, only: :create, by: -> { ClientIp.of(request) }, with: -> {
       render_errors({ base: [ "ログインの試行回数が多すぎます。しばらくしてからお試しください" ] }, status: :too_many_requests)
     }
 
