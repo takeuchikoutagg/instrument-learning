@@ -1,0 +1,7 @@
+# Terraform の台帳（状態ファイル）の置き場所。
+# 本物の backend.hcl は infra/bootstrap/create-state-bucket.sh が作る（アカウント番号を含むので Git には入れない）
+bucket       = "instrument-learning-tfstate-<アカウント番号>"
+key          = "instrument-learning/terraform.tfstate"
+region       = "ap-northeast-1"
+encrypt      = true
+use_lockfile = true
