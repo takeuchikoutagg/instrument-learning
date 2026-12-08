@@ -1,5 +1,5 @@
 # 自動テスト（設計書11章）。main へのプルリクエストと、main への push のたびに動く。
-# backend・frontend・docker の3つのジョブが同時に動く。backend と frontend は、成功（✅）しないと main にマージできない。
+# backend・frontend・docker・terraform の4つのジョブが同時に動く。4つとも成功（✅）しないと main にマージできない。
 name: CI
 
 on:
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 jobs:
-  # ジョブの名前（backend・frontend）は、main の「必須のチェック」に登録している。変えるときは設定も直すこと
+  # ジョブの名前（backend・frontend・docker・terraform）は、main の「必須のチェック」に登録している。変えるときは設定も直すこと
   # backend：RuboCop・Brakeman・bundler-audit・RSpec
   backend:
     name: backend
@@ -181,3 +181,27 @@ jobs:
       - name: 失敗したときは箱のログを表示する
         if: failure()
         run: docker logs app || true
+
+  # terraform：AWS の構成（infra/）の書き方の確認。AWS にはつながない（台帳も鍵も使わない）
+  terraform:
+    name: terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.1
+
+      - name: 書き方（字下げなど）がそろっているか
+        run: terraform fmt -check -recursive -diff
+
+      - name: 道具（プロバイダー）を入れる（台帳にはつながない）
+        run: terraform init -backend=false -input=false
+
+      - name: 書き間違い・つなぎ間違いがないか
+        run: terraform validate

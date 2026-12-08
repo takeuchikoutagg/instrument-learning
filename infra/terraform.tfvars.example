@@ -1,0 +1,9 @@
+# 自分用の値の見本。このファイルを terraform.tfvars という名前でコピーして、値を書き換える。
+#   cp terraform.tfvars.example terraform.tfvars
+# terraform.tfvars は Git に入れない（.gitignore 済み）
+
+# 動かす箱の名札（ECR に入れた箱と同じもの。Git のコミット番号）
+app_image_tag = "0123abc"
+
+# 予算アラートの届け先
+alert_email = "you@example.com"

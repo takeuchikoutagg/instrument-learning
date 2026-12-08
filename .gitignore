@@ -2,3 +2,12 @@
 .env
 .env.*
 !.env.example
+
+# Terraform（infra/）：台帳・秘密の値・手元の作業フォルダは Git に入れない
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+infra/backend.hcl
+crash.log
