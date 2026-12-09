@@ -19,18 +19,21 @@ resource "aws_ecr_repository" "app" {
   force_delete = true
 }
 
-# 古い箱は、新しいほうから5つだけ残して自動で消す（保管料を抑えるため）
+# 古い箱は、新しいほうから5つだけ残して自動で消す（保管料を抑えるため）。
+# 数えるのは名札の付いた箱だけ。1回送ると、名札付きの「目次」と、名札のない「中身」「作り方の記録」が
+# 一緒に入る。名札のないものまで数えると、動いている箱の中身が消されるおそれがあるため
 resource "aws_ecr_lifecycle_policy" "app" {
   repository = aws_ecr_repository.app.name
 
   policy = jsonencode({
     rules = [{
       rulePriority = 1
-      description  = "Keep only the 5 most recent images"
+      description  = "Keep only the 5 most recent tagged images"
       selection = {
-        tagStatus   = "any"
-        countType   = "imageCountMoreThan"
-        countNumber = 5
+        tagStatus      = "tagged"
+        tagPatternList = ["*"]
+        countType      = "imageCountMoreThan"
+        countNumber    = 5
       }
       action = { type = "expire" }
     }]
