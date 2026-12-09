@@ -25,7 +25,9 @@ WORKDIR /rails
 
 # libvips：プロフィール画像の作り直し、postgresql-client：DB との接続、curl：動いているかの確認、
 # jemalloc：Ruby のメモリの使い方を良くする（Rails の標準の作り方と同じ）
+# 土台（ruby の公式の箱）に入っている OS の部品も、弱点が直った最新の版にする（apt-get upgrade）
 RUN apt-get update -qq && \
+    apt-get upgrade -y --no-install-recommends && \
     apt-get install --no-install-recommends -y curl libjemalloc2 libvips postgresql-client && \
     ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
