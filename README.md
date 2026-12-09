@@ -15,6 +15,12 @@
 > 評価の期間が終わったら公開を止める予定です。器具の写真は、フリー素材に差し替えるまで仮画像です。
 
 <p>
+  <img src="docs/images/demo.gif" alt="操作の様子：デモで試す → ホーム → 整形外科の器具一覧 → 器具詳細で習得済みにする → みんなの習得状況 → 他のユーザーのホーム" width="280">
+</p>
+
+操作の様子（約25秒）：「デモで試す」→ ホーム → 整形外科の器具一覧 → 器具詳細で「習得済み」にする（みんなの習得状況にも反映）→ ほかのユーザーのホーム
+
+<p>
   <img src="docs/images/home.png" alt="ホーム画面" width="200">
   <img src="docs/images/list.png" alt="器具一覧画面" width="200">
   <img src="docs/images/edit-mode.png" alt="器具一覧の編集モード" width="200">
