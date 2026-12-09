@@ -23,15 +23,22 @@ const metzenbaum = {
 
 type Handler = (method: string) => { status: number; body?: unknown }
 
-// 詳細と習得状況の API を差し替える。送られた PUT・DELETE を記録する
+// 詳細と習得状況の API を差し替える。送られた PUT・DELETE を記録する。
+// 本物のサーバーと同じく、保存できたら詳細の learned も変わる（保存のあとに詳細を読み直すため）
 function mockApi({ detail = metzenbaum as unknown, detailStatus = 200, learning = (() => ({ status: 204 })) as Handler } = {}) {
   const sent: string[] = []
+  let learned = (detail as { learned?: boolean }).learned
   mockFetch((url, init) => {
     if (url === '/api/instruments/4/learning') {
-      sent.push(init.method ?? 'GET')
-      return learning(init.method ?? 'GET')
+      const method = init.method ?? 'GET'
+      sent.push(method)
+      const res = learning(method)
+      if (res.status < 300) learned = method === 'PUT'
+      return res
     }
-    if (url.startsWith('/api/instruments/')) return { status: detailStatus, body: detail }
+    if (url.startsWith('/api/instruments/')) {
+      return { status: detailStatus, body: learned === undefined ? detail : { ...(detail as object), learned } }
+    }
     if (url.startsWith('/api/instruments')) return { status: 200, body: { instruments: [], total: 0, next_cursor: null } }
     if (url === '/api/progress') return { status: 200, body: emptyProgress }
     return { status: 200, body: me }
@@ -81,6 +88,40 @@ describe('器具詳細画面', () => {
     expect(sent).toEqual(['PUT'])
     expect(screen.getByRole('switch')).toBeChecked()
     expect(screen.getByText('習得済み')).toBeInTheDocument()
+  })
+
+  it('スイッチを入れると、みんなの習得状況も新しくなる（自分が「覚えている人」に移る）', async () => {
+    // サーバーの状態：PUT のあとは、自分が習得済みとして数えられる
+    let learned = false
+    mockFetch((url, init) => {
+      if (url === '/api/instruments/4/learning') {
+        learned = init.method === 'PUT'
+        return { status: 204 }
+      }
+      if (url.startsWith('/api/instruments/')) {
+        const tanaka = { id: 1, nickname: 'たなか', avatar_url: null, me: true }
+        const sato = { id: 8, nickname: 'さとう', avatar_url: null, me: false }
+        return {
+          status: 200,
+          body: {
+            ...metzenbaum,
+            learned,
+            everyone: learned
+              ? { ...metzenbaum.everyone, learned: 2, rate: 100, learned_users: [sato, tanaka], unlearned_users: [] }
+              : metzenbaum.everyone,
+          },
+        }
+      }
+      if (url.startsWith('/api/instruments')) return { status: 200, body: { instruments: [], total: 0, next_cursor: null } }
+      if (url === '/api/progress') return { status: 200, body: emptyProgress }
+      return { status: 200, body: me }
+    })
+    renderApp('/instruments/4')
+
+    expect(await screen.findByText('2人中1人が習得済み（50％）')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('switch', { name: '習得済みにする' }))
+
+    expect(await screen.findByText('2人中2人が習得済み（100％）')).toBeInTheDocument()
   })
 
   it('スイッチを切ると DELETE を送り、「未習得に戻しました」と出る', async () => {

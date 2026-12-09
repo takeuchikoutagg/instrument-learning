@@ -99,6 +99,9 @@ export function useSetLearned() {
       // ホームの進捗と一覧のバッジを新しくする（設計7-4）
       void queryClient.invalidateQueries({ queryKey: progressQueryKey })
       void queryClient.invalidateQueries({ queryKey: ['instruments'] })
+      // この器具の「みんなの習得状況」（人数と、自分が覚えている人・まだの人のどちらにいるか）も新しくする。
+      // 「すべて表示」で読み込んだ全員の一覧（[...instrumentQueryKey(id), 'all_users']）も含む
+      void queryClient.invalidateQueries({ queryKey: instrumentQueryKey(id) })
     },
   })
 }
