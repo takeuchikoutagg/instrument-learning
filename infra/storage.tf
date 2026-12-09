@@ -1,11 +1,14 @@
 # S3（画像の保管庫）：プロフィール画像（Active Storage の保存先）
 #   公開は完全に禁止。画像は Rails が付ける「期限付きの見せてよい合図（署名付き URL）」があるときだけ見られる
 
-data "aws_caller_identity" "current" {}
+# S3 の名前の後ろに付けるランダムな8文字。S3 の名前は世界で1つなので、重ならないようにする。
+# アカウント番号は使わない（画像の URL は S3 の名前そのものなので、利用者のブラウザから見えてしまうため）
+resource "random_id" "uploads_suffix" {
+  byte_length = 4
+}
 
 resource "aws_s3_bucket" "uploads" {
-  # S3 の名前は世界で1つなので、アカウント番号を付けて重ならないようにする
-  bucket = "${local.name}-uploads-${data.aws_caller_identity.current.account_id}"
+  bucket = "${local.name}-uploads-${random_id.uploads_suffix.hex}"
 
   # 評価後の terraform destroy で、画像が残っていてもまとめて消せるようにする
   force_destroy = true
