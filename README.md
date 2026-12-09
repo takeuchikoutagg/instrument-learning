@@ -6,8 +6,13 @@
 
 手術器具の写真と名称を確認しながら、**自分がどれだけ覚えたか**を見える化する、新人スタッフ向けの学習アプリです。
 
-> **現在の状況**：要件定義書で決めた機能の実装がすべて完了し、プルリクエストのたびに GitHub Actions で自動テストを実行しています。次は URL での公開に向けた準備です（公開先は未決定）。
-> 下の画面イメージは、ブラウザで動くプロトタイプのものです。
+## 試してみる
+
+**https://d1mf7mi56ljw1j.cloudfront.net**
+
+ログイン画面の **「デモで試す」** を押すと、登録せずにサンプルデータで操作できます。押すたびに専用のデモユーザーが作られるので、ほかの人の操作とは混ざりません（24時間で自動削除）。スマートフォンでも使えます。
+
+> 評価の期間が終わったら公開を止める予定です。器具の写真は、フリー素材に差し替えるまで仮画像です。
 
 <p>
   <img src="docs/images/home.png" alt="ホーム画面" width="200">
@@ -63,16 +68,35 @@
 | サーバー | Ruby on Rails 8（APIモード）、Active Storage |
 | データベース | PostgreSQL |
 | テスト | RSpec、Vitest、Testing Library |
-| 開発環境・自動化 | Docker（docker compose）、GitHub Actions（RSpec・RuboCop・Brakeman・bundler-audit・Vitest・ESLint・型チェック・ビルド・npm audit を自動実行） |
+| 開発環境・自動化 | Docker（docker compose）、GitHub Actions（RSpec・RuboCop・Brakeman・bundler-audit・Vitest・ESLint・型チェック・ビルド・npm audit・本番用の箱の起動確認・Terraform の確認を自動実行） |
+| インフラ | AWS（CloudFront・ALB・ECS Fargate・RDS・S3・ECR・SSM）、Terraform |
 
 画面とAPIは、1つのサービス・1つのドメインから配信します（ログイン状態を安定して保つため）。
+
+## AWS の構成
+
+```mermaid
+flowchart LR
+  User[ブラウザ] -- HTTPS --> CF[CloudFront]
+  CF -- 合言葉つき --> ALB[ALB]
+  ALB --> ECS[ECS Fargate<br>Rails＋画面]
+  ECS --> RDS[(RDS<br>PostgreSQL)]
+  ECS --> S3[(S3<br>プロフィール画像)]
+```
+
+- 構成はすべて **Terraform** のコードで管理しています（[infra/](infra/README.md)）。作り直し・片付けもコマンドでできます。
+- **入口は CloudFront だけ**：ALB はファイアウォールと合言葉のヘッダーで、CloudFront 以外からの通信を断ります。
+- **秘密の値を人が扱わない**：DB のパスワードや Rails の鍵は Terraform がランダムに作り、暗号化して保管します。
+- **費用を抑える**：NAT ゲートウェイを使わない、DB は1か所、アプリの箱は1つ（月 約 $55）。
+- 本番用の箱は、ECR に入れると OS の部品の弱点が自動で検査されます。CI でも、本番用の箱を作って起動できることを毎回確かめています。
 
 ## ドキュメント
 
 | 文書 | 内容 |
 |---|---|
 | [要件定義書](docs/requirements.md) | 目的、機能、画面、決まったこと・未決定のこと |
-| [設計書](docs/design.md) | システム構成、DB設計（ER図）、API設計、画面遷移、セキュリティ、テスト方針 |
+| [設計書](docs/design.md) | システム構成、DB設計（ER図）、API設計、画面遷移、セキュリティ、テスト方針、本番環境 |
+| [AWS の構成](infra/README.md) | AWS の構成図、料金の目安、作り方・新しい版の出し方・片付けの手順 |
 | [プロトタイプ](prototype/index.html) | ダミーデータで動く画面の試作 |
 
 ### プロトタイプの開き方
@@ -82,8 +106,8 @@
 ## 今後の予定
 
 1. ~~機能ごとに実装（それぞれバックエンド → フロントエンドの順）：開発環境 → 認証 → ホーム → 器具一覧 → 器具詳細 → まとめて編集 → みんなの習得状況 → プロフィール → デモ → 自動テスト（CI）~~ 完了。詳しくは[設計書15章](docs/design.md#15-実装の進め方2026-12-03)
-2. 器具の写真をフリー素材に差し替え（クレジットを表示）
-3. URLで公開し、デモで試せる状態にする
+2. ~~URLで公開し、デモで試せる状態にする~~ 完了（AWS、Terraform）
+3. 器具の写真をフリー素材に差し替え（クレジットを表示）
 
 将来の拡張候補：クイズ形式の学習、管理者によるユーザーごとの進捗確認、器具の用途・説明の追加など。
 

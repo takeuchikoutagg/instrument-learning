@@ -15,7 +15,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - データベース：PostgreSQL
 - 画面とAPIは同じドメインから配信する（ログイン状態を安定させるため）
 - 開発環境：Docker（docker compose）
-- テスト：サーバー側 RSpec ／ 画面側 Vitest＋Testing Library ／ GitHub Actions（`.github/workflows/ci.yml`）で自動実行。backend・frontend の両方が ✅ でないと main にマージできない
+- テスト：サーバー側 RSpec ／ 画面側 Vitest＋Testing Library ／ GitHub Actions（`.github/workflows/ci.yml`）で自動実行。backend・frontend・docker・terraform の4つすべてが ✅ でないと main にマージできない
+- 本番：AWS（CloudFront・ALB・ECS Fargate・RDS・S3）を Terraform（`infra/`）で管理。公開中の URL は https://d1mf7mi56ljw1j.cloudfront.net
 
 ## コマンド
 
@@ -51,6 +52,16 @@ docker compose run --rm --no-deps frontend npm run build                      # 
 
 ライブラリを追加するときは `docker compose run --rm --no-deps frontend npm install <名前>` を使う（`node_modules` は Docker のボリュームにある）。
 TypeScript は 6.0 系を使う（ESLint の TypeScript 対応である typescript-eslint が、まだ 7 に対応していないため）。
+
+AWS の構成（`infra/`、Terraform）。手元の Terraform・AWS CLI を使う（Docker ではない）。作り方・新しい版の出し方・片付けの手順は [infra/README.md](infra/README.md)。
+
+```bash
+terraform -chdir=infra fmt -check -recursive                    # 書き方の確認（CI と同じ）
+terraform -chdir=infra validate                                 # 書き間違いの確認
+terraform -chdir=infra plan                                     # 何が変わるかの確認（読み取りだけ）
+```
+
+`terraform apply`・`terraform destroy` は料金や公開中のアプリに関わるので、必ずユーザーに確認してから実行する。AWS のアカウント番号・パスワード・鍵は画面に出さない（出力は伏せ字にする）。`infra/backend.hcl`・`infra/terraform.tfvars`・台帳は Git に入れない。
 
 ## 設計上の重要な約束事
 

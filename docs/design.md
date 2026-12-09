@@ -2,10 +2,10 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 2.1 |
-| 最終更新日 | 2026-12-07 |
+| 版 | 2.2 |
+| 最終更新日 | 2026-12-09 |
 | 状態 | 承認済み（2026-11-29） |
-| 元にした文書 | [要件定義書](requirements.md)（版1.9）、[プロトタイプ](../prototype/index.html) |
+| 元にした文書 | [要件定義書](requirements.md)（版1.10）、[プロトタイプ](../prototype/index.html) |
 
 この設計書は、要件定義書の内容を「どう作るか」に落とし込んだもの。設計上の判断のうち、レビューで決まったものは 14章にまとめている。
 
@@ -23,7 +23,7 @@ flowchart LR
     Static[ビルド済みの画面ファイル]
   end
   DB[(PostgreSQL)]
-  Storage[(画像の保存先<br>S3互換ストレージ)]
+  Storage[(画像の保存先<br>本番は S3)]
 
   SPA -- "/ （画面の読み込み）" --> Static
   SPA -- "/api/...（JSON・Cookie）" --> Rails
@@ -32,7 +32,8 @@ flowchart LR
 ```
 
 - 画面（React）は、ビルドしたファイルを Rails から配信する。画面と API が同じドメインになるため、ログイン用の Cookie が安定して使える（要件9章）。
-- 画像（器具の写真・プロフィール画像）は、Rails の Active Storage を使って保存する。開発時はローカルのディスク、本番は S3 互換のストレージに保存する。
+- 画像（器具の写真・プロフィール画像）は、Rails の Active Storage を使って保存する。開発時はローカルのディスク、本番は AWS の S3 に保存する。
+- 本番は AWS で動かす。サーバーの部分（Rails と画面のファイル）は、1つの Docker イメージにして ECS Fargate で動かす（13章）。
 
 ## 2. 技術スタック
 
@@ -77,6 +78,7 @@ instrument-learning/
 │       ├── api/             APIの呼び出し
 │       └── features/        絞り込み・編集モードなどの処理
 ├── docs/                    要件定義書・設計書
+├── infra/                   AWS の構成（Terraform）。手順は infra/README.md
 ├── prototype/               プロトタイプ
 ├── docker-compose.yml       開発環境
 ├── Dockerfile               本番用（画面のビルド → Railsに配置）
@@ -344,6 +346,7 @@ erDiagram
 - ログイン状態は**ログインしてから2週間**保つ（要件3-1）。Cookie の期限を2週間にし、サーバー側でも2週間たったセッションは無効にして削除する。
 - パスワードの条件は **8文字以上・72文字以下**（72文字は bcrypt の上限）。
 - ログインは、同じ IP アドレスから3分間に10回までに制限する（Rails 8 の `rate_limit`）。
+- 本番（AWS）では通信が CloudFront → ALB を通るため、`request.remote_ip` は CloudFront の住所になる。そのため、回数制限とログイン記録の IP アドレスは `ClientIp`（`backend/app/services/client_ip.rb`）で決める。環境変数 `TRUST_CLOUDFRONT_VIEWER_ADDRESS=1` があるときだけ、CloudFront が付ける `CloudFront-Viewer-Address` ヘッダーから本当の通信元を読む（ALB は CloudFront からの通信しか受け付けないので、偽のヘッダーは届かない）。それ以外は `request.remote_ip` を使う。
 
 ### 6-2. 操作の制限（要件8-3）
 
@@ -364,10 +367,10 @@ erDiagram
 - デモ用のユーザーは、作ってから24時間たったら自動で削除する。常に動く裏方の処理（ジョブの実行用のワーカー）は増やさず、次の3つで行う（2026-12-06決定）。
   1. 誰かが「デモで試す」を押したときに、24時間を過ぎたデモ用ユーザーをまとめて削除する
   2. デモ用ユーザー本人が24時間を過ぎてから使おうとしたら、その場で削除して `401` を返す（画面はログイン画面へ）
-  3. 手動でも消せるコマンド `bin/rails demo_users:cleanup`（公開先で定期実行することもできる）
+  3. 手動でも消せるコマンド `bin/rails demo_users:cleanup`
   - 削除するときは、習得状況・ログイン状態・プロフィール画像も一緒に消す
 - デモ用ユーザーのメールアドレスとパスワードはランダム。ログアウトしたら、同じデモ用ユーザーには戻れない。
-- 「デモで試す」は、ログインと同じく同じ IP アドレスから3分間に10回まで（超えたら `429`）。
+- 「デモで試す」は、ログインと同じく同じ IP アドレスから3分間に10回まで（超えたら `429`）。本番の IP アドレスの決め方は 6-1 と同じ。
 - みんなの習得人数で数える対象と、ユーザー一覧・他のユーザーのホーム画面に出す対象（要件6-2、4-5）：
   - 数える：通常のユーザー（`regular`）、サンプルユーザー（`sample`、9人）、**自分自身**（デモ用ユーザーとして入っている場合も含む）
   - 数えない：自分以外のデモ用ユーザー（`demo`）。採用担当者が試すたびに人数が増えていくのを防ぐため
@@ -488,9 +491,13 @@ docker compose run --rm backend bin/rails instruments:import
 | CSRF（なりすましの送信） | `SameSite=Lax` の Cookie に加え、Rails の CSRF トークンを確認する。サーバーは毎回のレスポンスで `CSRF-TOKEN` Cookie（JavaScript から読める）にトークンを入れ、画面はその値を `X-CSRF-Token` ヘッダーで送る。トークンがない・違う場合は `403`。ログイン・ログアウトの前後でトークンを作り直す |
 | 他人のデータの操作 | 6-2 のとおり、API は常にログイン中のユーザーの分だけを扱う |
 | 画像のアップロード | 形式と大きさをサーバー側で確認する。保存時に画像を作り直す（切り抜き・縮小）ので、元のファイルをそのまま配信しない |
-| 通信 | 本番は HTTPS のみ |
-| 秘密の情報 | パスワードや鍵は環境変数で渡し、リポジトリに入れない |
-| ライブラリの脆弱性 | Brakeman、bundler-audit、npm audit を CI で実行する |
+| 通信 | 本番は HTTPS のみ。HTTPS は CloudFront が受け持ち、http で来たら https に案内する。Rails は `assume_ssl`・`force_ssl` で HTTPS として扱い、Cookie は `Secure` |
+| 本番の入口 | 入口は CloudFront だけ。ALB はファイアウォールで CloudFront 以外を通さず、さらに CloudFront だけが知っている合言葉（`X-Origin-Verify` ヘッダー）がない通信を `403` にする。ECS は ALB からだけ、RDS は ECS からだけ受け付ける（RDS はインターネットにつながらない） |
+| 入ってよいホスト名 | `APP_HOSTS`（CloudFront の住所）以外のホスト名でのアクセスを断る。ALB の確認用の `/up` だけは除く |
+| 秘密の情報 | パスワードや鍵は環境変数で渡し、リポジトリに入れない。本番では Terraform がランダムに作り、SSM パラメータストアに暗号化して保管して、ECS の起動時に渡す |
+| 権限 | ECS の IAM ロールは、このアプリの ECR・ログ・SSM の値・画像用 S3 だけを使える |
+| 画像の保存先 | S3 は公開禁止・暗号化・HTTPS 限定。画像は Rails が作る期限付き（5分）の署名付き URL でだけ見られる |
+| ライブラリの脆弱性 | Brakeman、bundler-audit、npm audit を CI で実行する。本番用の箱は、作るときに OS の部品を最新にし（`apt-get upgrade`）、ECR に入れたときに自動で検査する |
 
 ## 11. テスト方針
 
@@ -502,16 +509,17 @@ docker compose run --rm backend bin/rails instruments:import
 | 取り込み | RSpec | 再実行しても習得状況が残る、新しい器具は未習得になる |
 | 画面 | Vitest、Testing Library | 絞り込みの条件と URL の対応、編集モード（変更件数、破棄の確認）、検索の変換中の扱い |
 
-GitHub Actions（`.github/workflows/ci.yml`）で、`main` へのプルリクエストと `main` への push のたびに、次の2つのジョブを同時に自動で実行する。
+GitHub Actions（`.github/workflows/ci.yml`）で、`main` へのプルリクエストと `main` への push のたびに、次の4つのジョブを同時に自動で実行する。
 
 | ジョブ | 準備 | 実行すること |
 |---|---|---|
 | backend | Ruby（`backend/.ruby-version`）、PostgreSQL 17（サービス）、libvips | RuboCop → Brakeman（警告があれば失敗）→ bundler-audit（`--update`）→ テスト用 DB の作成 → RSpec |
 | frontend | Node 22、`npm ci` | ESLint → 型チェック → Vitest → ビルド → npm audit |
 | docker | Docker（作る途中の状態は GitHub に保存して2回目から速くする）、PostgreSQL 17（サービス） | 本番用の箱（ルートの `Dockerfile`）を作る → 起動する（DB の準備・器具の取り込み・サンプルユーザーの作成）→ `/up`・画面の URL・`/api/me`・`/api/unknown` の応答と、器具26種類・サンプルユーザー9人を確かめる |
+| terraform | Terraform 1.16 | `terraform fmt -check`（書き方）→ `terraform init -backend=false` → `terraform validate`（書き間違い）。AWS にはつながない |
 
 - npm audit は、公開する画面に入るライブラリだけを対象にし、重大なもの（high 以上）で失敗にする（`npm audit --omit=dev --audit-level=high`）。開発中だけ使う道具の弱点では止めない。
-- **backend・frontend が成功（✅）しないと `main` にマージできない**（GitHub のブランチの設定で「必須のチェック」にする）。docker は、AWS での公開の準備（2026-12-07）で追加した。
+- **4つのジョブ（backend・frontend・docker・terraform）がすべて成功（✅）しないと `main` にマージできない**（GitHub のブランチの設定で「必須のチェック」にする）。docker は AWS での公開の準備（2026-12-07）で、terraform は AWS の構成を書いたとき（2026-12-08）に追加した。
 - 同じブランチに続けて push したら、前の実行を止める。CI に与える権限はリポジトリを読むだけ。
 - 手元でも、バックエンドは `bin/ci`（`backend/config/ci.rb`）で、RuboCop・bundler-audit・Brakeman・RSpec をまとめて実行できる。
 
@@ -523,9 +531,35 @@ GitHub Actions（`.github/workflows/ci.yml`）で、`main` へのプルリクエ
 
 ## 13. 本番環境
 
-- `Dockerfile` で、画面をビルドしてから Rails に組み込み、1つのイメージにする。
-- 公開先のサービスと、画像の保存先（S3互換ストレージ）のサービスは、公開の直前に決める（要件13-2）。
-- 必要な環境変数：`DATABASE_URL`、`RAILS_MASTER_KEY`、画像の保存先の接続情報。
+AWS（東京リージョン）で公開する（2026-12-06 決定）。構成は Terraform のコード（`infra/`）で管理し、作り方・新しい版の出し方・片付けの手順は [infra/README.md](../infra/README.md) に書く。
+
+```mermaid
+flowchart LR
+  User[ブラウザ] -- HTTPS --> CF[CloudFront]
+  CF -- "HTTP＋合言葉ヘッダー" --> ALB[ALB]
+  ALB --> ECS[ECS Fargate<br>Rails＋画面 1つ]
+  ECS --> RDS[(RDS PostgreSQL 17<br>非公開用サブネット)]
+  ECS --> S3[(S3<br>プロフィール画像)]
+  ECS -. 起動時 .-> SSM[SSM<br>秘密の値]
+```
+
+| 部分 | 使うもの | 主な設定 |
+|---|---|---|
+| 入口 | CloudFront | 標準の証明書（`*.cloudfront.net`。独自ドメインなし）、キャッシュなし、ブラウザからの情報（Cookie・ホスト名など）と本当の通信元を ALB に渡す |
+| 受付 | ALB | 80番。合言葉のヘッダーがない通信は `403`。`/up` で箱が元気かを確かめる |
+| アプリ | ECS Fargate | 0.25 vCPU・0.5GB の箱を1つ。新しい箱が元気になってから古い箱を止める。失敗したら元の版に戻す |
+| データベース | RDS PostgreSQL 17 | db.t4g.micro、1か所、暗号化、自動バックアップ1日。`sslmode=require` でつなぐ |
+| 画像 | S3 | 公開禁止。名前の後ろはランダムな8文字（AWS のアカウント番号は使わない） |
+| 本番用の箱 | ECR | 名札は Git のコミット番号（上書き禁止）。名札付きの箱を5つまで残す。入れたときに弱点を検査 |
+| 秘密の値 | SSM パラメータストア | `SECRET_KEY_BASE`・`DATABASE_URL` |
+| ログ | CloudWatch Logs | 7日で消す |
+| 料金 | AWS Budgets | 月 $60 の予算。クレジットを引く前の金額で数え、超えそうならメール |
+
+- `Dockerfile` で、画面をビルドしてから Rails に組み込み、1つのイメージにする。`index.html` は `public/` ではなく `spa/` に置き、`FrontendController` が返す（`public/` のファイルは1年間キャッシュされるため）。
+- 箱が起動すると `bin/docker-entrypoint` が、DB の準備（`db:prepare`）→ 器具の取り込み → サンプルユーザーの作成をしてから Rails を立ち上げる。どれも何度実行してもよい。
+- 環境変数：`DATABASE_URL`・`SECRET_KEY_BASE`（SSM から）、`APP_HOSTS`（CloudFront の住所）、`AWS_S3_BUCKET`・`AWS_REGION`（画像の保存先。権限は IAM ロールで渡すので、鍵は使わない）、`RAILS_LOG_LEVEL`、`TRUST_CLOUDFRONT_VIEWER_ADDRESS=1`（6-1）。
+- 手元で本番用の箱を `http://localhost` で試すときだけ、`LOCAL_HTTP=1`・`ACTIVE_STORAGE_SERVICE=local` を渡す（AWS では渡さない）。
+- 料金の目安は月 約 $54〜59。無料クレジットの範囲で動かし、評価が終わったら `terraform destroy` で消す（最後の DB のバックアップは取らない）。
 
 ## 14. 設計上の決定事項（2026-11-28）
 
@@ -556,15 +590,19 @@ GitHub Actions（`.github/workflows/ci.yml`）で、`main` へのプルリクエ
 | 23 | 器具一覧のボタンの配置（2026-12-06） | 「編集」をヘッダーの右上から件数の行の右端へ移す（ヘッダー右上はどの画面も自分のアイコンだけになる）。「条件をクリア」は絞り込みの行（診療科のチップの並び）の最後に置き、右端に寄せる。チップが入りきらないときは横にスクロールせず、次の行に折り返す（チップやボタンが隠れたり重なったりしないように）。プロトタイプのファイルは直さない | 7-3 |
 | 24 | デモ用ユーザーの削除方法（2026-12-06） | ワーカーを増やさず、「デモで試す」を押したとき・本人が24時間後に使ったとき・コマンドの3つで削除する | 6-3 |
 | 25 | 「デモで試す」の回数の制限（2026-12-06） | 同じ IP アドレスから3分間に10回まで | 6-3 |
-| 26 | CI とマージの条件（2026-12-06） | GitHub Actions の backend・frontend の両方が成功しないと main にマージできない | 11 |
+| 26 | CI とマージの条件（2026-12-06） | GitHub Actions の backend・frontend の両方が成功しないと main にマージできない。**2026-12-08 に、docker・terraform を加えた4つに変更** | 11 |
 | 27 | npm audit の対象（2026-12-06） | 公開する画面に入るライブラリだけ、high 以上で失敗にする | 11 |
 | 28 | image_processing の版（2026-12-06） | CI の bundler-audit で 1.14.0 に重大な弱点（GHSA-jm85-wxjw-3vv5、GHSA-v99p-m5vm-fqqc）が見つかったため、2.3.0 に上げた。2 系は画像処理の本体を自分で指定するため、`ruby-vips` を Gemfile に追加した | 2、8-2 |
+| 29 | 公開先（2026-12-06） | AWS（東京）。課題の条件（EC2・ECS・RDS のいずれかを使う、インフラをコードで管理する）に合わせ、CloudFront・ALB・ECS Fargate・RDS・S3 の構成を Terraform で作る。独自ドメインは使わない。無料クレジットの範囲で動かし、評価が終わったら `terraform destroy` で消す | 13 |
+| 30 | 削除するときの DB のバックアップ（2026-12-08） | 評価後に消すときは、最後のバックアップを取らない | 13 |
+| 31 | 本番の IP アドレスの決め方（2026-12-08） | CloudFront が付ける `CloudFront-Viewer-Address` を、`TRUST_CLOUDFRONT_VIEWER_ADDRESS=1` のときだけ使う。「デモで試す」はなくさない | 6-1 |
+| 32 | 本番用の箱の OS の部品（2026-12-09） | 作るときに `apt-get upgrade` で最新にする。直った版がまだない弱点は、アプリから使われない部品のものなので残し、直った版が出たら箱を作り直す | 10、13 |
+| 33 | 画像用 S3 の名前（2026-12-09） | 画像の URL は利用者のブラウザから見えるので、名前に AWS のアカウント番号を使わず、ランダムな8文字を付ける | 13 |
 
 ### 未決定のまま残すもの（要件定義書13-2と同じ）
 
 - 初期登録する器具の種類・件数
 - 使用するフリー素材の提供元
-- 公開先のサービス
 
 ## 15. 実装の進め方（2026-12-03）
 
